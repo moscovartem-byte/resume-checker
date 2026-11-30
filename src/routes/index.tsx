@@ -41,7 +41,7 @@ function Index() {
     lock.current = true; setBusy(true); setFailure(''); setReport(null);
     attempt.current ??= crypto.randomUUID();
     try { setReport(await analyze({ resume, vacancy, isExample, attemptId: attempt.current })); attempt.current = null; }
-    catch { setFailure('Анализ пока недоступен: необходимо подключить resume-checker и настроить Yandex AI Studio. Тексты сохранены в полях. Повторите попытку после настройки.'); }
+    catch { setFailure('Анализ пока недоступен: необходимо подключить resume-checker и обеспечить доступ к серверным настройкам GigaChat. Тексты сохранены в полях. Повторите попытку после настройки.'); }
     finally { lock.current = false; setBusy(false); }
   }
   return <><AppHeader/><main className="page-shell">

@@ -2,7 +2,7 @@ import type { StoredReport } from './model';
 
 // No fallback/demo analysis: both real and example requests must use the same configured service.
 export class SetupRequiredError extends Error {
-  constructor() { super('Сервис анализа ещё не подключён. Подключите resume-checker и настройте Yandex AI Studio. Ваш текст остался в полях — попробуйте снова после настройки.'); }
+  constructor() { super('Сервис анализа ещё не подключён. Подключите resume-checker и обеспечьте доступ к серверным настройкам GigaChat. Ваш текст остался в полях — попробуйте снова после настройки.'); }
 }
 export async function analyze(_input: { resume: string; vacancy: string; isExample: boolean; attemptId: string }): Promise<StoredReport> {
   // Deliberately fail closed until the external backend is connected and the reviewed SQL is applied.
