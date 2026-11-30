@@ -1,23 +1,63 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute } from '@tanstack/react-router';
+import { useRef, useState } from 'react';
+import { ArrowRight, Sparkles, FileText, BriefcaseBusiness, ShieldCheck, LoaderCircle, Check, CircleMinus, ArrowUpRight } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { AppHeader } from '@/components/app-header';
+import { exampleResume, exampleVacancy, validateText, type StoredReport } from '@/features/reports/model';
+import { analyze } from '@/features/reports/service';
+import { ReportView } from '@/features/reports/report-view';
 
-// The home route ships no og:image, so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
-export const Route = createFileRoute("/")({
-  component: Index,
+export const Route = createFileRoute('/')({
+  head: () => ({ meta: [
+    { title: 'Резюме под вакансию — проверка перед откликом' },
+    { name: 'description', content: 'Сопоставьте резюме с требованиями вакансии. Для студентов и начинающих специалистов: цитаты, подтверждения и честные рекомендации.' },
+    { property: 'og:title', content: 'Резюме под вакансию — проверка перед откликом' },
+    { property: 'og:description', content: 'Поймите, что уже подтверждено вашим опытом и что стоит уточнить перед откликом.' },
+    { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary_large_image' },
+  ] }), component: Index,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
 function Index() {
-  return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
-    </div>
-  );
+  const [resume, setResume] = useState('');
+  const [vacancy, setVacancy] = useState('');
+  const [isExample, setIsExample] = useState(false);
+  const [privacy, setPrivacy] = useState(false);
+  const [errors, setErrors] = useState<{ resume?: string; vacancy?: string; privacy?: string }>({});
+  const [busy, setBusy] = useState(false);
+  const lock = useRef(false);
+  const attempt = useRef<string | null>(null);
+  const [failure, setFailure] = useState('');
+  const [report, setReport] = useState<StoredReport | null>(null);
+
+  function loadExample() {
+    setResume(exampleResume); setVacancy(exampleVacancy); setIsExample(true); setErrors({}); setFailure(''); setReport(null); setPrivacy(false); attempt.current = null;
+  }
+  async function submit() {
+    if (lock.current) return;
+    const resumeError = validateText(resume), vacancyError = validateText(vacancy);
+    const next = { ...(resumeError ? { resume: resumeError } : {}), ...(vacancyError ? { vacancy: vacancyError } : {}), ...(!privacy ? { privacy: 'Подтвердите, что удалили личные данные.' } : {}) };
+    setErrors(next);
+    if (Object.keys(next).length) return;
+    lock.current = true; setBusy(true); setFailure(''); setReport(null);
+    attempt.current ??= crypto.randomUUID();
+    try { setReport(await analyze({ resume, vacancy, isExample, attemptId: attempt.current })); attempt.current = null; }
+    catch { setFailure('Анализ пока недоступен: необходимо подключить resume-checker и настроить Yandex AI Studio. Тексты сохранены в полях. Повторите попытку после настройки.'); }
+    finally { lock.current = false; setBusy(false); }
+  }
+  return <><AppHeader/><main className="page-shell">
+    <section className="intro"><div className="intro-copy"><span className="eyebrow"><span className="small-dot"/> ПЕРЕД СЛЕДУЮЩИМ ОТКЛИКОМ</span><h1>Резюме<br/><span>под вакансию</span><span className="headline-dot">.</span></h1><p>Ваш опыт — больше, чем стаж работы.<br/>Узнайте, что уже соответствует вакансии<br className="desktop-break"/> и что стоит уточнить в резюме.</p><div className="audience"><span>Студентам</span><span className="audience-divider"/><span>Начинающим специалистам</span></div></div>
+      <div className="match-art" aria-hidden="true"><div className="art-orbit"/><div className="paper paper-resume"><span className="paper-kicker">ВАШ ОПЫТ</span><FileText size={28}/><strong>Резюме</strong><div className="paper-line long"/><div className="paper-line"/><div className="paper-match"><Check size={13}/><span>Учебный проект</span></div><div className="paper-match"><Check size={13}/><span>Практика и навыки</span></div><div className="paper-line short"/></div><div className="paper paper-job"><span className="paper-kicker">ВАШ СЛЕДУЮЩИЙ ШАГ</span><BriefcaseBusiness size={26}/><strong>Вакансия</strong><div className="paper-line long"/><div className="paper-line"/><div className="paper-match"><Check size={13}/><span>Требования</span></div><div className="paper-match muted-match"><CircleMinus size={13}/><span>Что уточнить</span></div></div><span className="art-connector"><ArrowUpRight size={25}/></span><span className="art-note"><span className="small-dot"/> Только реальный опыт</span></div>
+    </section>
+    <section className="workspace" aria-label="Проверка резюме"><div className="workspace-heading"><div className="step-heading"><span className="step-number">01</span><h2>Добавьте тексты</h2></div><Button variant="ghost" onClick={loadExample} disabled={busy} className="example-button"><Sparkles size={16}/> Подставить учебный пример</Button></div>
+      <form onSubmit={e => { e.preventDefault(); void submit(); }} noValidate>
+        <div className="editor-grid"><div className="editor"><label htmlFor="resume"><FileText size={18}/><span>Текст резюме</span><span className="editor-tag">ВАШ ОПЫТ</span></label><textarea id="resume" placeholder={'Вставьте резюме без имени и контактов.\n\nДобавьте образование, учебные проекты, практику, стажировки, подработку и навыки.'} value={resume} disabled={busy} aria-invalid={Boolean(errors.resume)} aria-describedby={errors.resume ? 'resume-error' : undefined} onChange={e => { setResume(e.target.value); setIsExample(false); attempt.current = null; }}/><div className="editor-footer"><span>Учебные проекты тоже считаются опытом</span><span>{resume.length.toLocaleString('ru-RU')} / 20 000</span></div>{errors.resume && <p className="field-error" id="resume-error">{errors.resume}</p>}</div>
+        <div className="editor"><label htmlFor="vacancy"><BriefcaseBusiness size={18}/><span>Текст вакансии</span><span className="editor-tag">ТРЕБОВАНИЯ</span></label><textarea id="vacancy" placeholder={'Вставьте описание интересующей вакансии.\n\nОсобенно важны требования к кандидату, задачи и ожидаемые навыки.'} value={vacancy} disabled={busy} aria-invalid={Boolean(errors.vacancy)} aria-describedby={errors.vacancy ? 'vacancy-error' : undefined} onChange={e => { setVacancy(e.target.value); setIsExample(false); attempt.current = null; }}/><div className="editor-footer"><span>Полный текст или только требования</span><span>{vacancy.length.toLocaleString('ru-RU')} / 20 000</span></div>{errors.vacancy && <p className="field-error" id="vacancy-error">{errors.vacancy}</p>}</div></div>
+        <div className="privacy-note"><ShieldCheck size={20}/><div><strong>Пусть личное останется личным</strong><p>Перед отправкой удалите имя, телефон и email. Полные тексты не сохраняются в истории.</p><label className="privacy-confirm"><input type="checkbox" checked={privacy} disabled={busy} onChange={e => setPrivacy(e.target.checked)}/> Я удалил(а) личные данные из обоих текстов</label>{errors.privacy && <p className="field-error">{errors.privacy}</p>}</div></div>
+        <div className="submit-row"><Button type="submit" size="lg" disabled={busy} className="check-button">{busy ? <><LoaderCircle className="spinner"/> Анализируем резюме…</> : <>Проверить резюме <ArrowRight size={18}/></>}</Button><span>Без выдуманных навыков.<br/>С опорой на ваш опыт.</span>{isExample && <span className="example-label">Учебный пример</span>}</div>
+        {failure && <div role="alert" className="service-error"><strong>Не удалось выполнить проверку</strong><p>{failure}</p><Button variant="outline" onClick={() => void submit()} disabled={busy}>Повторить попытку</Button></div>}
+      </form>
+    </section>
+    {report ? <ReportView report={report}/> : <section className="report-legend"><span className="eyebrow">ТРИ СТАТУСА. НИКАКИХ ДОГАДОК.</span><div className="legend-grid"><div><span className="legend-symbol status-0"><Check size={19}/></span><h3>Подтверждено</h3><p>Требование подкреплено<br/>конкретной цитатой из резюме.</p></div><div><span className="legend-symbol status-1"><CircleMinus size={19}/></span><h3>Частично подтверждено</h3><p>Опыт есть, но часть требования<br/>нуждается в уточнении.</p></div><div><span className="legend-symbol status-2"><CircleMinus size={19}/></span><h3>Не отражено</h3><p>В тексте нет подтверждения.<br/>Это не значит, что у вас нет навыка.</p></div></div></section>}
+    <footer className="app-footer"><span>Резюме под вакансию</span><span>Честный взгляд на ваш следующий шаг <ArrowUpRight size={14}/></span></footer>
+  </main></>;
 }

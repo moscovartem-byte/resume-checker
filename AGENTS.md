@@ -28,3 +28,9 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Application rules
+- Keep report schemas, exact-quote validation and unique-attempt metric calculations in the reports feature module so UI and future server analysis share the same contract.
+- Analysis must fail closed until the external backend is connected; never substitute canned results or browser-local report persistence for real analysis and saving.
+- Use TanStack server functions for future Yandex integration, not Supabase Edge Functions, because this app's runtime requires that boundary.
+- Apply the reviewed schema only after explicit approval; draft SQL in docs is not an applied migration.
