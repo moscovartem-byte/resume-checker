@@ -1,6 +1,29 @@
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
-import { analyzeWithGigaChat, GigaChatError } from '@/features/reports/gigachat.server';
-import type { StoredReport } from '@/features/reports/model';
+import { GigaChatError } from '@/features/reports/gigachat.server';
+import { validateReport, type StoredReport } from '@/features/reports/model';
+
+const gigaChatErrors = [
+  'configuration', 'input', 'tls', 'network', 'authorization', 'provider', 'invalid_response',
+] as const;
+
+async function analyzeWithGigaChat(resume: string, vacancy: string) {
+  const { data, error } = await supabaseAdmin.functions.invoke('analyze-resume', {
+    body: { resume, vacancy },
+    signal: AbortSignal.timeout(140_000),
+  });
+  if (error) {
+    const response = error.context;
+    const body = response instanceof Response ? await response.json().catch(() => null) : null;
+    const code = gigaChatErrors.find((candidate) => candidate === body?.error);
+    throw new GigaChatError(code ?? 'provider');
+  }
+
+  try {
+    return validateReport(data, resume);
+  } catch {
+    throw new GigaChatError('invalid_response');
+  }
+}
 
 type Admin = { from: (t: string) => any; rpc: (f: string, a: Record<string, unknown>) => any };
 const db = supabaseAdmin as unknown as Admin;
