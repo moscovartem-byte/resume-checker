@@ -14,13 +14,91 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      events: {
+        Row: {
+          attempt_id: string
+          created_at: string
+          event_type: string
+          id: string
+          is_example: boolean
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempt_id: string
+          created_at?: string
+          event_type: string
+          id?: string
+          is_example?: boolean
+          user_id: string
+        }
+        Update: {
+          attempt_id?: string
+          created_at?: string
+          event_type?: string
+          id?: string
+          is_example?: boolean
+          user_id?: string
+        }
+        Relationships: []
+      }
+      reports: {
+        Row: {
+          attempt_id: string
+          created_at: string
+          id: string
+          is_example: boolean
+          report: NonNullable<Json>
+          title: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempt_id: string
+          created_at?: string
+          id?: string
+          is_example?: boolean
+          report: NonNullable<Json>
+          title: string
+          user_id: string
+        }
+        Update: {
+          attempt_id?: string
+          created_at?: string
+          id?: string
+          is_example?: boolean
+          report?: NonNullable<Json>
+          title?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      analysis_metrics: {
+        Args: { p_is_example: boolean }
+        Returns: {
+          attempts: number
+          failed: number
+          failure_rate: number
+          median_ms: number
+          saved: number
+          success_rate: number
+        }[]
+      }
+      save_analysis_report: {
+        Args: {
+          p_attempt_id: string
+          p_is_example: boolean
+          p_report: Json
+          p_title: string
+          p_user_id: string
+        }
+        Returns: string
+      }
     }
     Enums: {
       [_ in never]: never

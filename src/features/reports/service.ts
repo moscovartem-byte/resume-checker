@@ -1,12 +1,39 @@
-import type { StoredReport } from './model';
+import { supabase } from '@/integrations/supabase/client';
+import { analyzeResume, getMetrics } from '@/lib/reports.functions';
+import { reportSchema, type StoredReport } from './model';
 
-// No fallback/demo analysis: both real and example requests must use the same configured service.
-export class SetupRequiredError extends Error {
-  constructor() { super('Сервис анализа ещё не подключён. Подключите resume-checker и обеспечьте доступ к серверным настройкам GigaChat. Ваш текст остался в полях — попробуйте снова после настройки.'); }
+export class AnalysisError extends Error {}
+
+// Anonymous session: reports belong to this browser's account and are isolated by row-level security.
+export async function ensureSession(): Promise<void> {
+  const { data } = await supabase.auth.getSession();
+  if (data.session) return;
+  const { error } = await supabase.auth.signInAnonymously();
+  if (error) throw new AnalysisError(error.code === 'anonymous_provider_disabled'
+    ? 'Анонимный вход отключён в resume-checker: включите Anonymous sign-ins в настройках авторизации.'
+    : 'Не удалось создать сессию. Повторите попытку.');
 }
-export async function analyze(_input: { resume: string; vacancy: string; isExample: boolean; attemptId: string }): Promise<StoredReport> {
-  // Deliberately fail closed until the external backend is connected and the reviewed SQL is applied.
-  await new Promise(resolve => setTimeout(resolve, 650));
-  throw new SetupRequiredError();
+
+export async function analyze(input: { resume: string; vacancy: string; isExample: boolean; attemptId: string }): Promise<StoredReport> {
+  await ensureSession();
+  const result = await analyzeResume({ data: input });
+  if (!result.ok) throw new AnalysisError(result.error);
+  return result.report;
 }
-export async function listReports(): Promise<StoredReport[]> { throw new SetupRequiredError(); }
+
+export async function listReports(): Promise<StoredReport[]> {
+  const { data: session } = await supabase.auth.getSession();
+  if (!session.session) return [];
+  const { data, error } = await (supabase as unknown as { from: (t: string) => any }).from('reports')
+    .select('id,created_at,is_example,report').order('created_at', { ascending: false }).limit(50);
+  if (error) throw new AnalysisError('Не удалось загрузить историю.');
+  return (data as Array<{ id: string; created_at: string; is_example: boolean; report: unknown }>).flatMap(row => {
+    const parsed = reportSchema.safeParse(row.report);
+    return parsed.success ? [{ ...parsed.data, id: row.id, createdAt: row.created_at, isExample: row.is_example }] : [];
+  });
+}
+
+export async function loadMetrics(isExample: boolean) {
+  await ensureSession();
+  return getMetrics({ data: { isExample } });
+}

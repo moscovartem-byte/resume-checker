@@ -41,7 +41,7 @@ function Index() {
     lock.current = true; setBusy(true); setFailure(''); setReport(null);
     attempt.current ??= crypto.randomUUID();
     try { setReport(await analyze({ resume, vacancy, isExample, attemptId: attempt.current })); attempt.current = null; }
-    catch { setFailure('Анализ пока недоступен: необходимо подключить resume-checker и обеспечить доступ к серверным настройкам GigaChat. Тексты сохранены в полях. Повторите попытку после настройки.'); }
+    catch (e) { setFailure(`${e instanceof Error && e.message ? e.message : 'Не удалось выполнить анализ.'} Тексты сохранены в полях.`); }
     finally { lock.current = false; setBusy(false); }
   }
   return <><AppHeader/><main className="page-shell">

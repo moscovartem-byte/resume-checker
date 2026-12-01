@@ -31,8 +31,9 @@ use the editor.
 
 ## Application rules
 - Keep report schemas, exact-quote validation and unique-attempt metric calculations in the reports feature module so UI and future server analysis share the same contract.
-- Analysis must fail closed until the external backend is connected; never substitute canned results or browser-local report persistence for real analysis and saving.
-- Use TanStack server functions for GigaChat integration, not Supabase Edge Functions, because this app's runtime requires that boundary.
+- Never substitute canned results or browser-local report persistence for real analysis and saving; surface the real failure instead.
+- Use TanStack server functions (src/lib/reports.functions.ts) for GigaChat, not Supabase Edge Functions: the platform blocks new Edge Functions here, so GigaChat secrets must live in Project Secrets.
+- Users get an anonymous Supabase session; reports are written only by the server via save_analysis_report and read by owners through RLS.
 - Apply the reviewed schema only after explicit approval; draft SQL in docs is not an applied migration.
 
 - Keep GigaChat credentials and request-scoped temporary tokens in server-only modules; native TLS verification must stay enabled, and only schema/quote-validated reports may reach saving.
