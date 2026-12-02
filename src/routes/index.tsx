@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Sparkles, FileText, BriefcaseBusiness, ShieldCheck, LoaderCircle, Check, CircleMinus, ArrowUpRight, BarChart3, ChevronDown, Code2, Database, Megaphone } from 'lucide-react';
+import { ArrowRight, Sparkles, FileText, BriefcaseBusiness, ShieldCheck, LoaderCircle, Check, CircleMinus, ArrowUpRight, BarChart3, ChevronDown, Code2, Database, Megaphone, RotateCcw, Undo2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { AppHeader } from '@/components/app-header';
@@ -26,11 +26,21 @@ const exampleIcons = {
   'data-engineer': Database,
 };
 
+type FormTexts = {
+  resume: string;
+  vacancy: string;
+  example: ResumeExample | null;
+};
+
+const emptyTexts: FormTexts = { resume: '', vacancy: '', example: null };
+
 function Index() {
   const [resume, setResume] = useState('');
   const [vacancy, setVacancy] = useState('');
   const [example, setExample] = useState<ResumeExample | null>(null);
   const [examplesOpen, setExamplesOpen] = useState(false);
+  const [previousTexts, setPreviousTexts] = useState<FormTexts | null>(null);
+  const hasTexts = resume.length > 0 || vacancy.length > 0;
   const [privacy, setPrivacy] = useState(false);
   const [errors, setErrors] = useState<{ resume?: string; vacancy?: string; privacy?: string }>({});
   const [busy, setBusy] = useState(false);
@@ -51,16 +61,43 @@ function Index() {
     requestAnimationFrame(() => resumeRef.current?.focus());
   }
 
-  function loadExample(next: ResumeExample) {
+  function rememberTexts() {
+    if (hasTexts) setPreviousTexts({ resume, vacancy, example });
+  }
+
+  function applyTexts(next: FormTexts) {
     setResume(next.resume);
     setVacancy(next.vacancy);
-    setExample(next);
+    setExample(next.example);
+    setFormCollapsed(false);
     setExamplesOpen(false);
     setErrors({});
     setFailure('');
     setReport(null);
     setPrivacy(false);
     attempt.current = null;
+  }
+
+  function loadExample(next: ResumeExample) {
+    if (example?.id === next.id) {
+      setExamplesOpen(false);
+      return;
+    }
+    rememberTexts();
+    applyTexts({ resume: next.resume, vacancy: next.vacancy, example: next });
+  }
+
+  function resetTexts() {
+    rememberTexts();
+    applyTexts(emptyTexts);
+    requestAnimationFrame(() => resumeRef.current?.focus());
+  }
+
+  function restoreTexts() {
+    if (!previousTexts) return;
+    applyTexts(previousTexts);
+    setPreviousTexts(null);
+    requestAnimationFrame(() => resumeRef.current?.focus());
   }
   async function submit() {
     if (lock.current) return;
@@ -83,6 +120,7 @@ function Index() {
       <div className="match-art" aria-hidden="true"><div className="art-orbit"/><div className="paper paper-resume"><span className="paper-kicker">ВАШ ОПЫТ</span><FileText size={28}/><strong>Резюме</strong><div className="paper-line long"/><div className="paper-line"/><div className="paper-match"><Check size={13}/><span>Учебный проект</span></div><div className="paper-match"><Check size={13}/><span>Практика и навыки</span></div><div className="paper-line short"/></div><div className="paper paper-job"><span className="paper-kicker">ВАШ СЛЕДУЮЩИЙ ШАГ</span><BriefcaseBusiness size={26}/><strong>Вакансия</strong><div className="paper-line long"/><div className="paper-line"/><div className="paper-match"><Check size={13}/><span>Требования</span></div><div className="paper-match muted-match"><CircleMinus size={13}/><span>Что уточнить</span></div></div><span className="art-connector"><ArrowUpRight size={25}/></span><span className="art-note"><span className="small-dot"/> Только реальный опыт</span></div>
     </section>
     <section className="workspace" aria-label="Проверка резюме"><div className="workspace-heading"><div className="step-heading"><h2>{formCollapsed ? 'Резюме и вакансия' : 'Добавьте тексты'}</h2></div>
+      <div className="form-actions" role="group" aria-label="Действия с текстами">
       {formCollapsed
         ? <Button type="button" variant="outline" className="edit-texts-button" onClick={editTexts} aria-controls="resume-form" aria-expanded={false}>Изменить тексты</Button>
         : <Popover open={examplesOpen} onOpenChange={setExamplesOpen}>
@@ -114,10 +152,17 @@ function Index() {
               })}
             </ul>
           </PopoverContent>
-        </Popover>}</div>
+        </Popover>}
+        <Button type="button" variant="ghost" onClick={resetTexts} disabled={busy || !hasTexts}>
+          <RotateCcw size={16} aria-hidden="true" /> Сбросить
+        </Button>
+        <Button type="button" variant="ghost" onClick={restoreTexts} disabled={busy || previousTexts === null}>
+          <Undo2 size={16} aria-hidden="true" /> Восстановить
+        </Button>
+      </div></div>
       <form id="resume-form" hidden={formCollapsed} onSubmit={e => { e.preventDefault(); void submit(); }} noValidate>
-        <div className="editor-grid"><div className="editor"><label htmlFor="resume"><FileText size={18}/><span>Текст резюме</span><span className="editor-tag">ВАШ ОПЫТ</span></label><textarea ref={resumeRef} id="resume" placeholder={'Вставьте резюме без имени и контактов.\n\nДобавьте образование, учебные проекты, практику, стажировки, подработку и навыки.'} value={resume} disabled={busy} aria-invalid={Boolean(errors.resume)} aria-describedby={errors.resume ? 'resume-error' : undefined} onChange={e => { setResume(e.target.value); setExample(null); attempt.current = null; }}/><div className="editor-footer"><span>Учебные проекты тоже считаются опытом</span><span>{resume.length.toLocaleString('ru-RU')} / 20 000</span></div>{errors.resume && <p className="field-error" id="resume-error">{errors.resume}</p>}</div>
-        <div className="editor"><label htmlFor="vacancy"><BriefcaseBusiness size={18}/><span>Текст вакансии</span><span className="editor-tag">ТРЕБОВАНИЯ</span></label><textarea id="vacancy" placeholder={'Вставьте описание интересующей вакансии.\n\nОсобенно важны требования к кандидату, задачи и ожидаемые навыки.'} value={vacancy} disabled={busy} aria-invalid={Boolean(errors.vacancy)} aria-describedby={errors.vacancy ? 'vacancy-error' : undefined} onChange={e => { setVacancy(e.target.value); setExample(null); attempt.current = null; }}/><div className="editor-footer"><span>Полный текст или только требования</span><span>{vacancy.length.toLocaleString('ru-RU')} / 20 000</span></div>{errors.vacancy && <p className="field-error" id="vacancy-error">{errors.vacancy}</p>}</div></div>
+        <div className="editor-grid"><div className="editor"><label htmlFor="resume"><FileText size={18}/><span>Текст резюме</span><span className="editor-tag">ВАШ ОПЫТ</span></label><textarea ref={resumeRef} id="resume" placeholder={'Вставьте резюме без имени и контактов.\n\nДобавьте образование, учебные проекты, практику, стажировки, подработку и навыки.'} value={resume} disabled={busy} onPaste={rememberTexts} aria-invalid={Boolean(errors.resume)} aria-describedby={errors.resume ? 'resume-error' : undefined} onChange={e => { setResume(e.target.value); setExample(null); attempt.current = null; }}/><div className="editor-footer"><span>Учебные проекты тоже считаются опытом</span><span>{resume.length.toLocaleString('ru-RU')} / 20 000</span></div>{errors.resume && <p className="field-error" id="resume-error">{errors.resume}</p>}</div>
+        <div className="editor"><label htmlFor="vacancy"><BriefcaseBusiness size={18}/><span>Текст вакансии</span><span className="editor-tag">ТРЕБОВАНИЯ</span></label><textarea id="vacancy" placeholder={'Вставьте описание интересующей вакансии.\n\nОсобенно важны требования к кандидату, задачи и ожидаемые навыки.'} value={vacancy} disabled={busy} onPaste={rememberTexts} aria-invalid={Boolean(errors.vacancy)} aria-describedby={errors.vacancy ? 'vacancy-error' : undefined} onChange={e => { setVacancy(e.target.value); setExample(null); attempt.current = null; }}/><div className="editor-footer"><span>Полный текст или только требования</span><span>{vacancy.length.toLocaleString('ru-RU')} / 20 000</span></div>{errors.vacancy && <p className="field-error" id="vacancy-error">{errors.vacancy}</p>}</div></div>
         <div className="privacy-note"><ShieldCheck size={20}/><div><strong>Пусть личное останется личным</strong><p>Перед отправкой удалите имя, телефон и email. Полные тексты не сохраняются в истории.</p><label className="privacy-confirm"><input type="checkbox" checked={privacy} disabled={busy} onChange={e => setPrivacy(e.target.checked)}/> Я удалил(а) личные данные из обоих текстов</label>{errors.privacy && <p className="field-error">{errors.privacy}</p>}</div></div>
         <div className="submit-row"><Button type="submit" size="lg" disabled={busy} className="check-button">{busy ? <><LoaderCircle className="spinner"/> Анализируем резюме…</> : <>Проверить резюме <ArrowRight size={18}/></>}</Button><span role="status" className="example-label">{example ? `Учебный пример · ${example.title}` : ''}</span></div>
         {failure && <div role="alert" className="service-error"><strong>Не удалось выполнить проверку</strong><p>{failure}</p><Button type="button" variant="outline" onClick={() => void submit()} disabled={busy}>Повторить попытку</Button></div>}

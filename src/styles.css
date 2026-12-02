@@ -386,3 +386,13 @@
   .example-option-copy strong { font-size: 14px; }
   .submit-row .example-label { margin-left: 0; font-size: 12px; }
 }
+
+.form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.form-actions button { min-height: 44px; }
+
+@media (max-width: 600px) {
+  .form-actions { width: 100%; }
+  .form-actions button { padding-inline: 8px; }
+  .form-actions .example-button { min-width: 0; }
+}
+.metrics-note { margin-top: 10px; color: var(--muted-foreground); font-size: 13px; }
