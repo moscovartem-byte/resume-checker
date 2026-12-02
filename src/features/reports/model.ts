@@ -30,9 +30,11 @@ export function validateText(text: string): string | undefined {
   return undefined;
 }
 
-function validateQuote<T extends Pick<Requirement, 'status' | 'quote'>>(item: T, resume: string): T {
+function validateQuote<T extends Pick<Requirement, 'status' | 'quote' | 'explanation'>>(
+  item: T, resume: string, recover: boolean,
+): T {
   if (item.status === 'Не отражено') {
-    if (item.quote.trim() !== '') {
+    if (item.quote.trim() !== '' && !recover) {
       throw new Error('Для неподтверждённого требования цитата должна быть пустой.');
     }
     return { ...item, quote: '' };
@@ -47,30 +49,38 @@ function validateQuote<T extends Pick<Requirement, 'status' | 'quote'>>(item: T,
     const match = resume.match(new RegExp(words.join('\\s+'), 'u'))?.[0];
     if (match && match.length <= 3000) return { ...item, quote: match };
   }
+  if (recover) return { ...item, status: statuses[2], quote: '', explanation: 'Не удалось проверить цитату в тексте резюме.' };
   throw new Error('Цитата не найдена в резюме.');
 }
 
 export function validateReport(
   value: unknown,
   resume: string,
-  { requirePartsForPartial = false } = {},
+  { requirePartsForPartial = false, recoverUnverifiedEvidence = false } = {},
 ): Report {
   const report = reportSchema.parse(value);
+  const evidenceAdvice = 'Уточните этот пункт в резюме, если можете подтвердить его своим опытом.';
   const requirements = report.requirements.map(item => {
     if (!item.parts) {
       if (requirePartsForPartial && item.status === 'Частично подтверждено') {
+        if (recoverUnverifiedEvidence) return { ...item, status: statuses[2], quote: '', explanation: 'Модель не указала, какие части требования подтверждаются.', advice: evidenceAdvice };
         throw new Error('У частично подтверждённого требования нужны составляющие.');
       }
-      return validateQuote(item, resume);
+      const checked = validateQuote(item, resume, recoverUnverifiedEvidence);
+      return checked.status === item.status ? checked : { ...checked, advice: evidenceAdvice };
     }
 
-    const parts = item.parts.map(part => validateQuote(part, resume));
+    const parts = item.parts.map(part => validateQuote(part, resume, recoverUnverifiedEvidence));
     const supported = parts.filter(part => part.status === 'Подтверждено');
     const status = supported.length === parts.length
       ? statuses[0]
       : supported.length > 0 ? statuses[1] : statuses[2];
 
-    return { ...item, parts, status, quote: supported[0]?.quote ?? '' };
+    const checked = { ...item, parts, status, quote: supported[0]?.quote ?? '' };
+    if (recoverUnverifiedEvidence && (status !== item.status || parts.some((part, i) => part.status !== item.parts?.[i]?.status))) {
+      return { ...checked, explanation: `Подтверждено по цитатам: ${supported.length} из ${parts.length} составляющих.`, advice: evidenceAdvice };
+    }
+    return checked;
   });
   return { ...report, requirements };
 }

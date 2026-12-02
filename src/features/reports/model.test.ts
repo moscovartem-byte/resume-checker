@@ -90,3 +90,22 @@ describe('Unique-attempt metrics', () => {
   });
   it('returns empty metrics when no attempts exist', () => { expect(calculateMetrics([], false)).toEqual({ total: 0, saved: 0, failed: 0, successRate: 0, failureRate: 0, medianMs: null }); });
 });
+describe('Recovery for long reports', () => {
+  it('keeps the report and removes unsupported claims from an invalid card', () => {
+    const resume = 'Описание проекта и результатов. '.repeat(400) + exampleResume;
+    const requirements = [fixture.requirements[0], { ...fixture.requirements[0], quote: 'Применял оконные функции SQL.' }];
+    const report = validateReport({ ...fixture, requirements }, resume, { recoverUnverifiedEvidence: true });
+    expect(report.requirements[0].status).toBe('Подтверждено');
+    expect(report.requirements[1]).toMatchObject({ status: 'Не отражено', quote: '' });
+    expect(report.requirements[1].explanation).not.toBe(requirements[1].explanation);
+  });
+
+  it('recalculates a group after removing an unverified quote', () => {
+    const group = { ...fixture.requirements[0], parts: [
+      fixture.requirements[0],
+      { ...fixture.requirements[0], requirement: 'Оконные функции', quote: 'Применял оконные функции SQL.' },
+    ] };
+    const result = validateReport({ ...fixture, requirements: [group] }, exampleResume, { recoverUnverifiedEvidence: true });
+    expect(result.requirements[0]).toMatchObject({ status: 'Частично подтверждено', explanation: 'Подтверждено по цитатам: 1 из 2 составляющих.' });
+  });
+});
