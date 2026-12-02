@@ -2,9 +2,9 @@ import { ZodError } from 'zod';
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import { validateReport, type Report, type StoredReport } from '@/features/reports/model';
 
-const ANALYSIS_TIMEOUT_MS = 120_000;
+const ANALYSIS_TIMEOUT_MS = 180_000;
 const MIN_RETRY_TIME_MS = 30_000;
-const POLZA_MAX_OUTPUT_TOKENS = 10_000;
+const POLZA_MAX_OUTPUT_TOKENS = 20_000;
 
 const POLZA_URL = 'https://polza.ai/api/v1/chat/completions';
 const POLZA_MODEL = 'deepseek/deepseek-v4.1-flash-1017';
