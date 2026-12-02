@@ -22,6 +22,8 @@ const analysisErrors = {
   authorization: 'Polza.ai отклонила серверный ключ.',
   balance: 'На балансе Polza.ai недостаточно средств.',
   rate_limit: 'Лимит запросов Polza.ai исчерпан. Повторите попытку позже.',
+  timeout: 'Polza.ai не ответила вовремя. Повторите попытку.',
+  redirect: 'Polza.ai перенаправила запрос на другой адрес. Повторите попытку позже.',
   network: 'Не удалось связаться с Polza.ai. Повторите попытку.',
   provider: 'Polza.ai не смогла выполнить анализ. Повторите попытку.',
   invalid_response: 'Модель вернула некорректный отчёт. Повторите попытку.',
@@ -60,6 +62,7 @@ async function analyzeWithPolza(resume: string, vacancy: string): Promise<Report
 }
 
 async function requestPolzaReport(apiKey: string, resume: string, vacancy: string, signal: AbortSignal, correction = ''): Promise<Report> {
+  const started = Date.now();
   let response: Response;
   try {
     response = await fetch(POLZA_URL, {
@@ -68,7 +71,7 @@ async function requestPolzaReport(apiKey: string, resume: string, vacancy: strin
         Authorization: `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
       },
-      redirect: 'error',
+      redirect: 'manual',
       signal,
       body: JSON.stringify({
         model: POLZA_MODEL,
@@ -82,8 +85,21 @@ async function requestPolzaReport(apiKey: string, resume: string, vacancy: strin
         ],
       }),
     });
-  } catch {
-    throw new PolzaAnalysisError('network');
+  } catch (error) {
+    const cause = error instanceof Error ? error.cause : undefined;
+    const code = cause && typeof cause === 'object' && 'code' in cause ? cause.code : undefined;
+    const knownCodes = ['ENOTFOUND', 'EAI_AGAIN', 'ECONNRESET', 'ECONNREFUSED', 'ETIMEDOUT',
+      'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_SOCKET', 'CERT_HAS_EXPIRED', 'UNABLE_TO_VERIFY_LEAF_SIGNATURE'];
+    const reason = signal.aborted ? 'timeout'
+      : typeof code === 'string' && knownCodes.includes(code) ? code
+      : 'fetch_failed';
+    console.warn('[analysis] Polza connection', { reason, durationMs: Date.now() - started });
+    throw new PolzaAnalysisError(signal.aborted ? 'timeout' : 'network');
+  }
+
+  if (response.status >= 300 && response.status < 400) {
+    console.warn('[analysis] Polza connection', { reason: 'redirect', status: response.status, durationMs: Date.now() - started });
+    throw new PolzaAnalysisError('redirect');
   }
 
   if (!response.ok) {
@@ -94,6 +110,10 @@ async function requestPolzaReport(apiKey: string, resume: string, vacancy: strin
   try {
     payload = await response.json();
   } catch {
+    if (signal.aborted) {
+      console.warn('[analysis] Polza connection', { reason: 'response_timeout', durationMs: Date.now() - started });
+      throw new PolzaAnalysisError('timeout');
+    }
     console.warn('[analysis] invalid Polza report', 'invalid_envelope');
     throw new PolzaAnalysisError('invalid_response');
   }
