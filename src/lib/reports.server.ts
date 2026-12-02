@@ -2,6 +2,10 @@ import { ZodError } from 'zod';
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import { validateReport, type Report, type StoredReport } from '@/features/reports/model';
 
+const ANALYSIS_TIMEOUT_MS = 120_000;
+const MIN_RETRY_TIME_MS = 30_000;
+const POLZA_MAX_OUTPUT_TOKENS = 10_000;
+
 const POLZA_URL = 'https://polza.ai/api/v1/chat/completions';
 const POLZA_MODEL = 'deepseek/deepseek-v4.1-flash-1017';
 
@@ -49,13 +53,13 @@ async function analyzeWithPolza(resume: string, vacancy: string): Promise<Report
   const apiKey = process.env['POLZA_API_KEY']?.trim();
   if (!apiKey) throw new PolzaAnalysisError('configuration');
 
-  const signal = AbortSignal.timeout(60_000);
+  const signal = AbortSignal.timeout(ANALYSIS_TIMEOUT_MS);
   const started = Date.now();
   try {
     return await requestPolzaReport(apiKey, resume, vacancy, signal);
   } catch (error) {
     if (!(error instanceof PolzaAnalysisError) || error.code !== 'invalid_response' ||
-        signal.aborted || Date.now() - started > 45_000) throw error;
+        signal.aborted || Date.now() - started > ANALYSIS_TIMEOUT_MS - MIN_RETRY_TIME_MS) throw error;
     return requestPolzaReport(apiKey, resume, vacancy, signal,
       '\nПовтори анализ с нуля. Верни компактный JSON без Markdown, до 8 самых важных требований. Используй только короткие точные цитаты. У частично подтверждённых требований обязательно укажи parts.');
   }
@@ -77,7 +81,7 @@ async function requestPolzaReport(apiKey: string, resume: string, vacancy: strin
         model: POLZA_MODEL,
         stream: false,
         temperature: 0.1,
-        max_tokens: 6000,
+        max_tokens: POLZA_MAX_OUTPUT_TOKENS,
         response_format: { type: 'json_object' },
         messages: [
           { role: 'system', content: instructions + correction },
