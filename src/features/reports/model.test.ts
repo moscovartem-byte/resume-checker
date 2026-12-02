@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calculateMetrics, exampleResume, validateReport, validateText, type MetricEvent } from './model';
+import { calculateMetrics, exampleResume, getPriorityFixes, validateReport, validateText, type MetricEvent } from './model';
 
 const fixture = { title: 'Стажёр-аналитик', requirements: [
   { requirement: 'Python и pandas', status: 'Подтверждено', quote: 'Использовал Python и pandas для очистки данных и анализа продаж.', explanation: 'В учебном проекте описана работа с данными.', advice: 'Уточните задачи проекта, если можете подтвердить их.' },
@@ -28,6 +28,44 @@ describe('Structured report and exact quotes', () => {
   });
   it('rejects invalid model JSON structure', () => { expect(() => validateReport({ text: 'hello' }, exampleResume)).toThrow(); });
 });
+describe('Grouped requirements', () => {
+  const formulas = {
+    requirement: 'Формулы', status: 'Подтверждено',
+    quote: 'Вёл таблицы в Excel, использовал формулы SUM и IF.',
+    explanation: 'Есть опыт работы с формулами.',
+  };
+  const pivots = {
+    requirement: 'Сводные таблицы', status: 'Не отражено', quote: '',
+    explanation: 'Сводные таблицы не упомянуты.',
+  };
+  const excel = { ...fixture.requirements[0]!, requirement: 'Excel', parts: [formulas, pivots] };
+
+  it('recalculates the group status using separate evidence for each part', () => {
+    const report = validateReport({ ...fixture, requirements: [excel] }, exampleResume);
+    expect(report.requirements[0]).toMatchObject({
+      status: 'Частично подтверждено', quote: formulas.quote,
+      parts: [formulas, pivots],
+    });
+  });
+
+  it('requires supporting evidence for each confirmed part', () => {
+    const invalid = { ...excel, parts: [formulas, { ...pivots, status: 'Подтверждено' }] };
+    expect(() => validateReport({ ...fixture, requirements: [invalid] }, exampleResume)).toThrow();
+  });
+
+  it('keeps saved partial results readable and requires parts in new partial results', () => {
+    expect(validateReport(fixture, exampleResume)).toMatchObject(fixture);
+    expect(() => validateReport(fixture, exampleResume, { requirePartsForPartial: true })).toThrow();
+  });
+
+  it('only proposes up to three unresolved requirements and preserves their order', () => {
+    const report = validateReport({ ...fixture, requirements: [...fixture.requirements, excel, excel] }, exampleResume);
+    expect(getPriorityFixes(report.requirements).map(item => item.requirement)).toEqual([
+      'SQL и оконные функции', 'Power BI', 'Excel',
+    ]);
+  });
+});
+
 describe('Unique-attempt metrics', () => {
   const events: MetricEvent[] = [
     { attemptId: '1', type: 'analysis_started', at: 0, isExample: false },

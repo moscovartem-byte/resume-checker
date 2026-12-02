@@ -1,16 +1,99 @@
-import { Check, CircleMinus, CircleCheck, ArrowUpRight, Quote } from 'lucide-react';
+import { useId, useState } from 'react';
+import { ArrowUpRight, Check, ChevronDown, Quote } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { statuses, type StoredReport } from './model';
+import { getPriorityFixes, statuses, type Requirement, type RequirementStatus, type StoredReport } from './model';
+
+function StatusLabel({ status }: { status: RequirementStatus }) {
+  return <span className={`status-label status-${statuses.indexOf(status)}`}>{status}</span>;
+}
+
+function Evidence({ quote, explanation }: { quote: string; explanation: string }) {
+  return <>
+    {quote && <blockquote>
+      <Quote size={16} aria-hidden="true" />
+      <div><span>Из вашего резюме</span><p>«{quote}»</p></div>
+    </blockquote>}
+    <p className="explanation">{explanation}</p>
+  </>;
+}
+
+function RequirementCard({ item, filtered }: { item: Requirement; filtered: boolean }) {
+  const [expanded, setExpanded] = useState(false);
+  const detailsId = useId();
+  return <article className="requirement" data-filtered={filtered}>
+    <div className="requirement-top">
+      <h3>{item.requirement}</h3>
+      <StatusLabel status={item.status} />
+    </div>
+    <div className="advice"><ArrowUpRight size={18} aria-hidden="true" /><p>{item.advice}</p></div>
+    <button
+      type="button"
+      className="evidence-toggle"
+      aria-expanded={expanded}
+      aria-controls={detailsId}
+      aria-label={`${expanded ? 'Скрыть' : 'Показать'} обоснование: ${item.requirement}`}
+      onClick={() => setExpanded(!expanded)}
+    >
+      {expanded ? 'Скрыть обоснование' : 'Показать обоснование'}
+      <ChevronDown size={16} aria-hidden="true" />
+    </button>
+    <div className="requirement-details" id={detailsId} data-collapsed={!expanded}>
+      {item.parts ? <>
+        <p className="explanation">{item.explanation}</p>
+        <ul className="requirement-parts">
+          {item.parts.map((part, index) => <li key={`${index}-${part.requirement}`}>
+            <div className="requirement-top"><strong>{part.requirement}</strong><StatusLabel status={part.status} /></div>
+            <Evidence quote={part.quote} explanation={part.explanation} />
+          </li>)}
+        </ul>
+      </> : <Evidence quote={item.quote} explanation={item.explanation} />}
+    </div>
+  </article>;
+}
 
 export function ReportView({ report }: { report: StoredReport }) {
-  return <section className="report-section" aria-label="Отчёт проверки">
-    <div className="section-heading"><div><span className="eyebrow">РЕЗУЛЬТАТ ПРОВЕРКИ</span><h2>{report.title}</h2></div><span className="saved-note"><Check size={16} /> Отчёт сохранён</span></div>
-    <div className="status-summary">{statuses.map((status, index) => <div className={`status-total status-${index}`} key={status}><strong>{report.requirements.filter(r => r.status === status).length}</strong><span>{status}</span></div>)}</div>
-    <div className="requirements">{report.requirements.map((item, index) => <article className="requirement" key={`${index}-${item.requirement}`}>
-      <div className="requirement-top"><span className="requirement-number">{String(index + 1).padStart(2, '0')}</span><h3>{item.requirement}</h3><span className={`status-label status-${statuses.indexOf(item.status)}`}>{item.status === 'Подтверждено' ? <CircleCheck size={15}/> : <CircleMinus size={15}/>} {item.status}</span></div>
-      {item.quote && <blockquote><Quote size={16}/><div><span>ИЗ ВАШЕГО РЕЗЮМЕ</span><p>«{item.quote}»</p></div></blockquote>}
-      <p className="explanation">{item.explanation}</p><div className="advice"><ArrowUpRight size={17}/><p>{item.advice}</p></div>
-    </article>)}</div>
-    <Button variant="outline" onClick={() => window.print()}>Печатать отчёт</Button>
+  const [filter, setFilter] = useState<RequirementStatus | null>(null);
+  const headingId = useId();
+  const fixes = getPriorityFixes(report.requirements);
+  const counts = statuses.map(status => report.requirements.filter(item => item.status === status).length);
+  const visibleCount = filter ? counts[statuses.indexOf(filter)] : report.requirements.length;
+
+  return <section className="report-section" aria-labelledby={headingId}>
+    <div className="section-heading">
+      <h2 id={headingId}>{report.title}</h2>
+      <span className="saved-note"><Check size={16} aria-hidden="true" /> Отчёт сохранён</span>
+    </div>
+    {fixes.length > 0 && <section className="report-priorities">
+      <h3>Что сделать перед откликом</h3>
+      <ol>{fixes.map((item, index) => <li key={`${index}-${item.requirement}`}>
+        <strong>{item.requirement}</strong>
+        <p>{item.advice}</p>
+      </li>)}</ol>
+    </section>}
+    <h3 className="requirements-heading">Требования вакансии</h3>
+    <div className="status-summary" role="group" aria-label="Фильтр по статусу">
+      {statuses.map((status, index) => <button
+        type="button"
+        className={`status-total status-${index}`}
+        key={status}
+        aria-pressed={filter === status}
+        disabled={counts[index] === 0}
+        onClick={() => setFilter(filter === status ? null : status)}
+      >
+        <strong>{counts[index]}</strong><span>{status}</span>
+      </button>)}
+    </div>
+    {filter && <div className="report-filter-state">
+      <p role="status">Показано {visibleCount} из {report.requirements.length}</p>
+      <Button type="button" variant="ghost" onClick={() => setFilter(null)}>Показать все</Button>
+    </div>}
+    <div className="requirements">
+      {report.requirements.map((item, index) => <RequirementCard
+        key={`${index}-${item.requirement}`}
+        item={item}
+        filtered={filter !== null && item.status !== filter}
+      />)}
+    </div>
+    <Button type="button" variant="outline" className="print-report" onClick={() => window.print()}>Печатать отчёт</Button>
   </section>;
 }

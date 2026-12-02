@@ -2,17 +2,26 @@ import { z } from 'zod';
 
 export const MAX_TEXT_LENGTH = 20000;
 export const statuses = ['Подтверждено', 'Частично подтверждено', 'Не отражено'] as const;
+const requirementSchema = z.object({
+  requirement: z.string().min(1).max(1000),
+  status: z.enum(statuses),
+  quote: z.string().max(3000),
+  explanation: z.string().min(1).max(1500),
+  advice: z.string().min(1).max(1500),
+});
+const requirementPartSchema = requirementSchema.pick({
+  requirement: true, quote: true, explanation: true,
+}).extend({ status: z.enum([statuses[0], statuses[2]]) });
+
 export const reportSchema = z.object({
   title: z.string().min(1).max(160),
-  requirements: z.array(z.object({
-    requirement: z.string().min(1).max(1000),
-    status: z.enum(statuses),
-    quote: z.string().max(3000),
-    explanation: z.string().min(1).max(1500),
-    advice: z.string().min(1).max(1500),
+  requirements: z.array(requirementSchema.extend({
+    parts: z.array(requirementPartSchema).min(2).max(8).optional(),
   })).min(1).max(40),
 });
 export type Report = z.infer<typeof reportSchema>;
+export type Requirement = Report['requirements'][number];
+export type RequirementStatus = Requirement['status'];
 export type StoredReport = Report & { id: string; createdAt: string; isExample: boolean };
 
 export function validateText(text: string): string | undefined {
@@ -21,13 +30,43 @@ export function validateText(text: string): string | undefined {
   return undefined;
 }
 
-export function validateReport(value: unknown, resume: string): Report {
-  const report = reportSchema.parse(value);
-  for (const item of report.requirements) {
-    if (item.status === 'Не отражено' && item.quote !== '') throw new Error('Для неподтверждённого требования цитата должна быть пустой.');
-    if (item.status !== 'Не отражено' && (!item.quote.trim() || !resume.includes(item.quote))) throw new Error('Цитата не найдена в резюме.');
+function validateQuote(item: Pick<Requirement, 'status' | 'quote'>, resume: string) {
+  if (item.status === 'Не отражено' && item.quote !== '') {
+    throw new Error('Для неподтверждённого требования цитата должна быть пустой.');
   }
-  return report;
+  if (item.status !== 'Не отражено' && (!item.quote.trim() || !resume.includes(item.quote))) {
+    throw new Error('Цитата не найдена в резюме.');
+  }
+}
+
+export function validateReport(
+  value: unknown,
+  resume: string,
+  { requirePartsForPartial = false } = {},
+): Report {
+  const report = reportSchema.parse(value);
+  const requirements = report.requirements.map(item => {
+    if (!item.parts) {
+      if (requirePartsForPartial && item.status === 'Частично подтверждено') {
+        throw new Error('У частично подтверждённого требования нужны составляющие.');
+      }
+      validateQuote(item, resume);
+      return item;
+    }
+
+    for (const part of item.parts) validateQuote(part, resume);
+    const supported = item.parts.filter(part => part.status === 'Подтверждено');
+    const status = supported.length === item.parts.length
+      ? statuses[0]
+      : supported.length > 0 ? statuses[1] : statuses[2];
+
+    return { ...item, status, quote: supported[0]?.quote ?? '' };
+  });
+  return { ...report, requirements };
+}
+
+export function getPriorityFixes(requirements: Requirement[]): Requirement[] {
+  return requirements.filter(item => item.status !== statuses[0]).slice(0, 3);
 }
 
 export type MetricEvent = { attemptId: string; type: 'analysis_started' | 'analysis_saved' | 'analysis_failed'; at: number; isExample: boolean };

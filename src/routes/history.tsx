@@ -22,6 +22,6 @@ function HistoryPage() {
     : reports === null ? <p>Загружаем отчёты…</p>
     : reports.length === 0 ? <div className="empty-state"><span className="empty-icon"><History size={32}/></span><h2>Пока нет проверок</h2><p>Сохранённые отчёты появятся здесь после первой проверки.</p><Button asChild size="lg"><Link to="/">К проверке резюме <ArrowRight/></Link></Button></div>
     : <ul className="history-list">{reports.map(r => <li key={r.id}><Button variant={open === r.id ? 'secondary' : 'outline'} onClick={() => setOpen(open === r.id ? null : r.id)} aria-expanded={open === r.id}>{r.title} · {new Date(r.createdAt).toLocaleString('ru-RU')}{r.isExample ? ' · Учебный пример' : ''}</Button></li>)}</ul>}
-    {selected && <ReportView report={selected}/>}
+    {selected && <ReportView key={selected.id} report={selected}/>}
     <div className="history-privacy"><ShieldCheck size={18}/><p>Отчёты доступны только в вашей сессии. Полные тексты резюме и вакансии в историю не попадают.</p></div></main></>;
 }
