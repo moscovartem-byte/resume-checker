@@ -30,13 +30,24 @@ export function validateText(text: string): string | undefined {
   return undefined;
 }
 
-function validateQuote(item: Pick<Requirement, 'status' | 'quote'>, resume: string) {
-  if (item.status === 'Не отражено' && item.quote !== '') {
-    throw new Error('Для неподтверждённого требования цитата должна быть пустой.');
+function validateQuote<T extends Pick<Requirement, 'status' | 'quote'>>(item: T, resume: string): T {
+  if (item.status === 'Не отражено') {
+    if (item.quote.trim() !== '') {
+      throw new Error('Для неподтверждённого требования цитата должна быть пустой.');
+    }
+    return { ...item, quote: '' };
   }
-  if (item.status !== 'Не отражено' && (!item.quote.trim() || !resume.includes(item.quote))) {
-    throw new Error('Цитата не найдена в резюме.');
+
+  const quote = item.quote.trim();
+  if (quote && resume.includes(quote)) return { ...item, quote };
+
+  // Restore exact whitespace from the source when the model reflows a quote.
+  if (quote) {
+    const words = quote.split(/\s+/).map(word => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    const match = resume.match(new RegExp(words.join('\\s+'), 'u'))?.[0];
+    if (match && match.length <= 3000) return { ...item, quote: match };
   }
+  throw new Error('Цитата не найдена в резюме.');
 }
 
 export function validateReport(
@@ -50,17 +61,16 @@ export function validateReport(
       if (requirePartsForPartial && item.status === 'Частично подтверждено') {
         throw new Error('У частично подтверждённого требования нужны составляющие.');
       }
-      validateQuote(item, resume);
-      return item;
+      return validateQuote(item, resume);
     }
 
-    for (const part of item.parts) validateQuote(part, resume);
-    const supported = item.parts.filter(part => part.status === 'Подтверждено');
-    const status = supported.length === item.parts.length
+    const parts = item.parts.map(part => validateQuote(part, resume));
+    const supported = parts.filter(part => part.status === 'Подтверждено');
+    const status = supported.length === parts.length
       ? statuses[0]
       : supported.length > 0 ? statuses[1] : statuses[2];
 
-    return { ...item, status, quote: supported[0]?.quote ?? '' };
+    return { ...item, parts, status, quote: supported[0]?.quote ?? '' };
   });
   return { ...report, requirements };
 }
