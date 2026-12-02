@@ -1,24 +1,21 @@
-# Resume-checker
+# Resume Checker
 
-Implement exactly the screenshot and nothing else
+Приложение сопоставляет резюме с вакансией, показывает степень подтверждения каждого требования и приводит дословные цитаты из резюме. Попробовать проверку можно на встроенном учебном примере. Сохранённые отчёты доступны в разделе «Мои проверки».
 
-This project was built with [Lovable](https://lovable.dev).
+## Как устроен проект
 
-## Build with Lovable
+- TanStack Start запускает проверку на сервере. DeepSeek V4.1 Flash формирует отчёт через Polza.ai.
+- Supabase создаёт анонимные сессии, хранит структурированные отчёты и считает метрики. Доступ к истории ограничен владельцем сессии.
+- Исходные тексты отправляются в Polza.ai для анализа. В Supabase сохраняется структурированный отчёт, включая использованные цитаты.
 
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/fb20726a-ad49-45dd-ac14-599f3efa75d8).
+[Настройка и проверка](docs/setup.md) · [Проект в Lovable](https://lovable.dev/projects/fb20726a-ad49-45dd-ac14-599f3efa75d8)
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
-
-## Development
-
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+## Локальный запуск
 
 ```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
-npm run dev
+bun install --frozen-lockfile
+bun run dev
+bun run test
 ```
+
+Переменные для локального запуска перечислены в [инструкции по настройке](docs/setup.md).
