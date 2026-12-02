@@ -27,7 +27,7 @@ export const trackReportAction = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
   .inputValidator((data) => z.object({
     reportId: z.uuid(),
-    action: z.enum(['advice_applied', 'report_downloaded']),
+    action: z.enum(['advice_copied', 'report_downloaded']),
   }).parse(data))
   .handler(async ({ data, context }) => {
     const { recordReportAction } = await import('./reports.server');

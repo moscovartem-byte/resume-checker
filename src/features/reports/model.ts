@@ -22,7 +22,7 @@ export const reportSchema = z.object({
 export type Report = z.infer<typeof reportSchema>;
 export type Requirement = Report['requirements'][number];
 export type RequirementStatus = Requirement['status'];
-export type StoredReport = Report & { id: string; createdAt: string; isExample: boolean; adviceApplied?: boolean };
+export type StoredReport = Report & { id: string; createdAt: string; isExample: boolean };
 
 export function validateText(text: string): string | undefined {
   if (!text.trim()) return 'Добавьте текст, чтобы начать проверку.';

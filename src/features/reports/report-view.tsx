@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import { ArrowUpRight, Check, ChevronDown, Copy, Download, Quote } from 'lucide-react';
 import { trackReportAction } from '@/lib/reports.functions';
-import { formatReportText } from './export';
+import { downloadReportText } from './export';
 import { Button } from '@/components/ui/button';
 import { getPriorityFixes, statuses, type Requirement, type RequirementStatus, type StoredReport } from './model';
 
@@ -55,10 +55,7 @@ function RequirementCard({ item, filtered }: { item: Requirement; filtered: bool
 
 export function ReportView({ report }: { report: StoredReport }) {
   const [filter, setFilter] = useState<RequirementStatus | null>(null);
-  const [copyFeedback, setCopyFeedback] = useState<{ reportId: string; text: string }>();
-  const [adviceAction, setAdviceAction] = useState<{ reportId: string; status: 'pending' | 'saved' | 'error' }>();
-  const actionStatus = adviceAction?.reportId === report.id ? adviceAction.status : undefined;
-  const adviceApplied = report.adviceApplied || actionStatus === 'saved';
+  const [copyFeedback, setCopyFeedback] = useState('');
   const headingId = useId();
   const fixes = getPriorityFixes(report.requirements);
   const counts = statuses.map(status => report.requirements.filter(item => item.status === status).length);
@@ -69,28 +66,16 @@ export function ReportView({ report }: { report: StoredReport }) {
     const text = items.map((item, index) => `${index + 1}. ${item.requirement}\n${item.advice}`).join('\n\n');
     try {
       await navigator.clipboard.writeText(text);
-      setCopyFeedback({ reportId: report.id, text: 'Правки скопированы.' });
+      setCopyFeedback('Правки скопированы.');
     } catch {
-      setCopyFeedback({ reportId: report.id, text: 'Не удалось скопировать. Выделите и скопируйте текст правок вручную.' });
+      setCopyFeedback('Не удалось скопировать. Выделите и скопируйте текст правок вручную.');
+      return;
     }
-  }
-
-  async function markAdviceApplied() {
-    setAdviceAction({ reportId: report.id, status: 'pending' });
-    const saved = await trackReportAction({ data: { reportId: report.id, action: 'advice_applied' } }).catch(() => false);
-    setAdviceAction({ reportId: report.id, status: saved ? 'saved' : 'error' });
+    void trackReportAction({ data: { reportId: report.id, action: 'advice_copied' } }).catch(() => {});
   }
 
   function downloadReport() {
-    const file = new Blob([formatReportText(report)], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(file);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'resume-checker-report.txt';
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    downloadReportText(report);
     void trackReportAction({ data: { reportId: report.id, action: 'report_downloaded' } }).catch(() => {});
   }
 
@@ -110,12 +95,7 @@ export function ReportView({ report }: { report: StoredReport }) {
       <Button type="button" variant="outline" onClick={copyFixes}>
         <Copy size={16} aria-hidden="true" /> Скопировать правки
       </Button>
-      <Button type="button" variant="outline" disabled={adviceApplied || actionStatus === 'pending'} onClick={markAdviceApplied}>
-        {adviceApplied ? 'Совет применён' : 'Применил совет'}
-      </Button>
-      <span className="report-action-feedback" role="status">
-        {actionStatus === 'error' ? 'Не удалось сохранить отметку. Повторите попытку.' : copyFeedback?.reportId === report.id ? copyFeedback.text : ''}
-      </span>
+      <span className="report-action-feedback" role="status">{copyFeedback}</span>
     </div>
     <h3 className="requirements-heading">Требования вакансии</h3>
     <div className="status-summary" role="group" aria-label="Фильтр по статусу">
