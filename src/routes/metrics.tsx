@@ -41,7 +41,7 @@ function MetricsPage() {
   return <><AppHeader /><main className="page-shell secondary-page">
     <h1>Метрики<span className="headline-dot">.</span></h1>
     <div className="metrics-heading">
-      <p className="page-description">Общая статистика всех сессий за всё время. Учебные и обычные попытки считаются отдельно.</p>
+      <p className="page-description">Статистика проверок за всё время. Учебные и обычные попытки считаются отдельно.</p>
       <div className="segmented" role="group" aria-label="Тип проверок">
         <Button variant={example ? 'ghost' : 'secondary'} onClick={() => setExample(false)} aria-pressed={!example}>Обычные</Button>
         <Button variant={example ? 'secondary' : 'ghost'} onClick={() => setExample(true)} aria-pressed={example}>Учебные</Button>
@@ -59,11 +59,11 @@ function MetricsPage() {
     <section className="engagement-metrics" aria-labelledby="engagement-heading">
       <h2 id="engagement-heading">Действия с отчётом</h2>
       <div className="metrics-grid engagement-grid">
-        <div className="metric"><span>Применили совет</span><strong>{engagementValue(m?.engagement?.applied, m?.engagement?.users)}</strong></div>
-        <div className="metric"><span>Скачали отчёт</span><strong>{engagementValue(m?.engagement?.downloaded, m?.engagement?.users)}</strong></div>
+        <div className="metric"><span>Отчёты, из которых скопировали правки</span><strong>{engagementValue(m?.engagement?.applied, m?.engagement?.reports)}</strong></div>
+        <div className="metric"><span>Отчёты, которые скачали</span><strong>{engagementValue(m?.engagement?.downloaded, m?.engagement?.reports)}</strong></div>
       </div>
       {m && (m.engagement
-        ? <p className="metrics-note">Сессий с сохранённым отчётом: {m.engagement.users}. Копирование учитывается с момента обновления.</p>
+        ? <p className="metrics-note">Всего сохранённых отчётов: {m.engagement.reports}.</p>
         : <p className="metrics-note">Статистика действий с отчётом пока недоступна.</p>)}
     </section>
     <section className="formulas">
@@ -73,8 +73,8 @@ function MetricsPage() {
         <div><dt>Сохранено отчётов</dt><dd>Попытки, по которым сохранился отчёт. Доля считается от всех начатых попыток. В «Моих проверках» видны только отчёты вашей сессии.</dd></div>
         <div><dt>Ошибки без отчёта</dt><dd>Попытки, по которым записана ошибка и пока нет сохранённого отчёта. Доля считается от всех начатых попыток. Если повтор удался, попытка учитывается как успешная.</dd></div>
         <div><dt>Медианное время до отчёта</dt><dd>Середина ряда длительностей успешных попыток. Отсчёт идёт от первого запуска до сохранения, включая ожидание между неудачным запуском и успешным повтором.</dd></div>
-        <div><dt>Применили совет</dt><dd>Доля уникальных сессий с сохранённым отчётом, в которых хотя бы раз скопировали рекомендации в буфер обмена через кнопку «Скопировать правки».</dd></div>
-        <div><dt>Скачали отчёт</dt><dd>Доля уникальных сессий с сохранённым отчётом, в которых хотя бы раз запустили скачивание через кнопку. Печать через браузер в эту долю не входит.</dd></div>
+        <div><dt>Отчёты, из которых скопировали правки</dt><dd>Доля сохранённых отчётов, из которых хотя бы раз скопировали правки через кнопку «Скопировать правки».</dd></div>
+        <div><dt>Отчёты, которые скачали</dt><dd>Доля сохранённых отчётов, для которых хотя бы раз запустили скачивание через кнопку. Печать через браузер в эту долю не входит.</dd></div>
       </dl>
       <p>Статистика включает старые запуски. События не содержат названия модели, поэтому разбивки по провайдерам пока нет.</p>
     </section>

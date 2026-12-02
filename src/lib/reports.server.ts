@@ -204,34 +204,33 @@ export async function recordReportAction(userId: string, reportId: string, actio
 }
 
 export async function readReportEngagement(isExample: boolean) {
-  const users = new Set<string>();
-  const applied = new Set<string>();
-  const downloaded = new Set<string>();
+  let reports = 0;
+  let applied = 0;
+  let downloaded = 0;
   const pageSize = 500;
   let after: string | undefined;
 
   while (true) {
     let query = db.from('reports')
-      .select('id,user_id,advice_copied:report->>advice_copied,report_downloaded:report->>report_downloaded')
+      .select('id,advice_copied:report->>advice_copied,report_downloaded:report->>report_downloaded')
       .eq('is_example', isExample).order('id').limit(pageSize);
     if (after) query = query.gt('id', after);
     const { data, error } = await query;
     if (error) return null;
     const rows = data as Array<{
       id: string;
-      user_id: string;
       advice_copied: string | null;
       report_downloaded: string | null;
     }>;
     for (const row of rows) {
-      users.add(row.user_id);
-      if (row.advice_copied === 'true') applied.add(row.user_id);
-      if (row.report_downloaded === 'true') downloaded.add(row.user_id);
+      reports++;
+      if (row.advice_copied === 'true') applied++;
+      if (row.report_downloaded === 'true') downloaded++;
     }
     const last = rows.at(-1);
     if (!last) break;
     after = last.id;
   }
 
-  return { users: users.size, applied: applied.size, downloaded: downloaded.size };
+  return { reports, applied, downloaded };
 }
