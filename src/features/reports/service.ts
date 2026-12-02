@@ -29,7 +29,7 @@ export async function listReports(): Promise<StoredReport[]> {
   if (error) throw new AnalysisError('Не удалось загрузить историю.');
   return (data as Array<{ id: string; created_at: string; is_example: boolean; report: unknown }>).flatMap(row => {
     const parsed = reportSchema.safeParse(row.report);
-    return parsed.success ? [{ ...parsed.data, id: row.id, createdAt: row.created_at, isExample: row.is_example }] : [];
+    return parsed.success ? [{ ...parsed.data, id: row.id, createdAt: row.created_at, isExample: row.is_example, adviceApplied: (row.report as { advice_applied?: boolean }).advice_applied === true }] : [];
   });
 }
 

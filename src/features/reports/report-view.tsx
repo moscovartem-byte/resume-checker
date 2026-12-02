@@ -56,6 +56,9 @@ function RequirementCard({ item, filtered }: { item: Requirement; filtered: bool
 export function ReportView({ report }: { report: StoredReport }) {
   const [filter, setFilter] = useState<RequirementStatus | null>(null);
   const [copyFeedback, setCopyFeedback] = useState<{ reportId: string; text: string }>();
+  const [adviceAction, setAdviceAction] = useState<{ reportId: string; status: 'pending' | 'saved' | 'error' }>();
+  const actionStatus = adviceAction?.reportId === report.id ? adviceAction.status : undefined;
+  const adviceApplied = report.adviceApplied || actionStatus === 'saved';
   const headingId = useId();
   const fixes = getPriorityFixes(report.requirements);
   const counts = statuses.map(status => report.requirements.filter(item => item.status === status).length);
@@ -69,9 +72,13 @@ export function ReportView({ report }: { report: StoredReport }) {
       setCopyFeedback({ reportId: report.id, text: 'Правки скопированы.' });
     } catch {
       setCopyFeedback({ reportId: report.id, text: 'Не удалось скопировать. Выделите и скопируйте текст правок вручную.' });
-      return;
     }
-    void trackReportAction({ data: { reportId: report.id, action: 'advice_copied' } }).catch(() => {});
+  }
+
+  async function markAdviceApplied() {
+    setAdviceAction({ reportId: report.id, status: 'pending' });
+    const saved = await trackReportAction({ data: { reportId: report.id, action: 'advice_applied' } }).catch(() => false);
+    setAdviceAction({ reportId: report.id, status: saved ? 'saved' : 'error' });
   }
 
   function downloadReport() {
@@ -103,7 +110,12 @@ export function ReportView({ report }: { report: StoredReport }) {
       <Button type="button" variant="outline" onClick={copyFixes}>
         <Copy size={16} aria-hidden="true" /> Скопировать правки
       </Button>
-      <span className="report-action-feedback" role="status">{copyFeedback?.reportId === report.id ? copyFeedback.text : ''}</span>
+      <Button type="button" variant="outline" disabled={adviceApplied || actionStatus === 'pending'} onClick={markAdviceApplied}>
+        {adviceApplied ? 'Совет применён' : 'Применил совет'}
+      </Button>
+      <span className="report-action-feedback" role="status">
+        {actionStatus === 'error' ? 'Не удалось сохранить отметку. Повторите попытку.' : copyFeedback?.reportId === report.id ? copyFeedback.text : ''}
+      </span>
     </div>
     <h3 className="requirements-heading">Требования вакансии</h3>
     <div className="status-summary" role="group" aria-label="Фильтр по статусу">

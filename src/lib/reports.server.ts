@@ -104,8 +104,8 @@ export async function runAnalysis(userId: string, input: { resume: string; vacan
     const report = await analyzeWithPolza(input.resume, input.vacancy);
     const saved = await db.rpc('save_analysis_report', { p_attempt_id: attemptId, p_user_id: userId, p_is_example: isExample, p_title: report.title, p_report: report });
     if (saved.error) throw new Error('save');
-    const row = await db.from('reports').select('created_at').eq('id', saved.data).single();
-    return { ok: true, report: { ...report, id: saved.data as string, createdAt: row.data?.created_at ?? new Date().toISOString(), isExample } };
+    const row = await db.from('reports').select('created_at,advice_applied:report->>advice_applied').eq('id', saved.data).single();
+    return { ok: true, report: { ...report, id: saved.data as string, createdAt: row.data?.created_at ?? new Date().toISOString(), isExample, adviceApplied: row.data?.advice_applied === 'true' } };
   } catch (error) {
     await db.from('events').insert({ attempt_id: attemptId, user_id: userId, is_example: isExample, event_type: 'analysis_failed' });
     const code = error instanceof PolzaAnalysisError ? error.code : 'save';
@@ -121,10 +121,10 @@ export async function readMetrics(isExample: boolean) {
   return r ? { attempts: Number(r['attempts']), saved: Number(r['saved']), failed: Number(r['failed']), successRate: Number(r['success_rate']), failureRate: Number(r['failure_rate']), medianMs: r['median_ms'] == null ? null : Number(r['median_ms']) } : null;
 }
 
-type ReportAction = 'advice_copied' | 'report_downloaded';
+type ReportAction = 'advice_applied' | 'report_downloaded';
 
 export async function recordReportAction(userId: string, reportId: string, action: ReportAction) {
-  const markers = ['advice_copied', 'report_downloaded'] as const;
+  const markers = ['advice_applied', 'report_downloaded'] as const;
   for (let attempt = 0; attempt < 3; attempt++) {
     const { data, error } = await db.from('reports').select('report')
       .eq('id', reportId).eq('user_id', userId).maybeSingle();
@@ -135,7 +135,7 @@ export async function recordReportAction(userId: string, reportId: string, actio
 
     let update = db.from('reports').update({ report: { ...report, [action]: true } })
       .eq('id', reportId).eq('user_id', userId);
-    // Guard both markers so copying and downloading at the same time preserve both actions.
+    // Guard both markers so marking advice and downloading at the same time preserve both actions.
     for (const marker of markers) {
       const path = `report->>${marker}`;
       update = report[marker] == null ? update.is(path, null) : update.eq(path, String(report[marker]));
@@ -149,14 +149,14 @@ export async function recordReportAction(userId: string, reportId: string, actio
 
 export async function readReportEngagement(isExample: boolean) {
   const users = new Set<string>();
-  const copied = new Set<string>();
+  const applied = new Set<string>();
   const downloaded = new Set<string>();
   const pageSize = 500;
   let after: string | undefined;
 
   while (true) {
     let query = db.from('reports')
-      .select('id,user_id,advice_copied:report->>advice_copied,report_downloaded:report->>report_downloaded')
+      .select('id,user_id,advice_applied:report->>advice_applied,report_downloaded:report->>report_downloaded')
       .eq('is_example', isExample).order('id').limit(pageSize);
     if (after) query = query.gt('id', after);
     const { data, error } = await query;
@@ -164,12 +164,12 @@ export async function readReportEngagement(isExample: boolean) {
     const rows = data as Array<{
       id: string;
       user_id: string;
-      advice_copied: string | null;
+      advice_applied: string | null;
       report_downloaded: string | null;
     }>;
     for (const row of rows) {
       users.add(row.user_id);
-      if (row.advice_copied === 'true') copied.add(row.user_id);
+      if (row.advice_applied === 'true') applied.add(row.user_id);
       if (row.report_downloaded === 'true') downloaded.add(row.user_id);
     }
     const last = rows.at(-1);
@@ -177,5 +177,5 @@ export async function readReportEngagement(isExample: boolean) {
     after = last.id;
   }
 
-  return { users: users.size, copied: copied.size, downloaded: downloaded.size };
+  return { users: users.size, applied: applied.size, downloaded: downloaded.size };
 }
