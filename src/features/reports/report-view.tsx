@@ -1,5 +1,7 @@
 import { useId, useState } from 'react';
-import { ArrowUpRight, Check, ChevronDown, Quote } from 'lucide-react';
+import { ArrowUpRight, Check, ChevronDown, Copy, Download, Quote } from 'lucide-react';
+import { trackReportAction } from '@/lib/reports.functions';
+import { formatReportText } from './export';
 import { Button } from '@/components/ui/button';
 import { getPriorityFixes, statuses, type Requirement, type RequirementStatus, type StoredReport } from './model';
 
@@ -53,10 +55,37 @@ function RequirementCard({ item, filtered }: { item: Requirement; filtered: bool
 
 export function ReportView({ report }: { report: StoredReport }) {
   const [filter, setFilter] = useState<RequirementStatus | null>(null);
+  const [copyFeedback, setCopyFeedback] = useState<{ reportId: string; text: string }>();
   const headingId = useId();
   const fixes = getPriorityFixes(report.requirements);
   const counts = statuses.map(status => report.requirements.filter(item => item.status === status).length);
   const visibleCount = filter ? counts[statuses.indexOf(filter)] : report.requirements.length;
+
+  async function copyFixes() {
+    const items = fixes.length > 0 ? fixes : report.requirements;
+    const text = items.map((item, index) => `${index + 1}. ${item.requirement}\n${item.advice}`).join('\n\n');
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopyFeedback({ reportId: report.id, text: 'Правки скопированы.' });
+    } catch {
+      setCopyFeedback({ reportId: report.id, text: 'Не удалось скопировать. Выделите и скопируйте текст правок вручную.' });
+      return;
+    }
+    void trackReportAction({ data: { reportId: report.id, action: 'advice_copied' } }).catch(() => {});
+  }
+
+  function downloadReport() {
+    const file = new Blob([formatReportText(report)], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(file);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'resume-checker-report.txt';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    void trackReportAction({ data: { reportId: report.id, action: 'report_downloaded' } }).catch(() => {});
+  }
 
   return <section className="report-section" aria-labelledby={headingId}>
     <div className="section-heading">
@@ -70,6 +99,12 @@ export function ReportView({ report }: { report: StoredReport }) {
         <p>{item.advice}</p>
       </li>)}</ol>
     </section>}
+    <div className="report-actions">
+      <Button type="button" variant="outline" onClick={copyFixes}>
+        <Copy size={16} aria-hidden="true" /> Скопировать правки
+      </Button>
+      <span className="report-action-feedback" role="status">{copyFeedback?.reportId === report.id ? copyFeedback.text : ''}</span>
+    </div>
     <h3 className="requirements-heading">Требования вакансии</h3>
     <div className="status-summary" role="group" aria-label="Фильтр по статусу">
       {statuses.map((status, index) => <button
@@ -94,6 +129,11 @@ export function ReportView({ report }: { report: StoredReport }) {
         filtered={filter !== null && item.status !== filter}
       />)}
     </div>
-    <Button type="button" variant="outline" className="print-report" onClick={() => window.print()}>Печатать отчёт</Button>
+    <div className="report-actions report-export-actions">
+      <Button type="button" variant="outline" onClick={downloadReport}>
+        <Download size={16} aria-hidden="true" /> Скачать отчёт (.txt)
+      </Button>
+      <Button type="button" variant="outline" className="print-report" onClick={() => window.print()}>Печатать отчёт</Button>
+    </div>
   </section>;
 }

@@ -9,6 +9,12 @@ export const Route = createFileRoute('/metrics')({ head: () => ({ meta: [
   { title: 'Метрики проверок — Резюме под вакансию' }, { name: 'description', content: 'Попытки, успешные сохранения, ошибки и медианное время анализа по уникальным ID.' },
   { property: 'og:title', content: 'Метрики проверок — Резюме под вакансию' }, { property: 'og:description', content: 'Прозрачные формулы метрик. Учебные проверки отдельно от обычных.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary_large_image' },
 ] }), component: MetricsPage });
+const percentageFormat = new Intl.NumberFormat('ru-RU', { style: 'percent', maximumFractionDigits: 1 });
+
+function engagementValue(count: number | undefined, total: number | undefined) {
+  return count !== undefined && total ? `${percentageFormat.format(count / total)} (${count} из ${total})` : '—';
+}
+
 const durationFormat = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 });
 
 function MetricsPage() {
@@ -50,6 +56,16 @@ function MetricsPage() {
       <span className="empty-icon"><BarChart3 size={30} /></span>
       <h2>Метрики пока недоступны</h2><p>Не удалось загрузить статистику. Попробуйте обновить страницу.</p>
     </div>}
+    <section className="engagement-metrics" aria-labelledby="engagement-heading">
+      <h2 id="engagement-heading">Действия с отчётом</h2>
+      <div className="metrics-grid engagement-grid">
+        <div className="metric"><span>Скопировали правки</span><strong>{engagementValue(m?.engagement?.copied, m?.engagement?.users)}</strong></div>
+        <div className="metric"><span>Скачали отчёт</span><strong>{engagementValue(m?.engagement?.downloaded, m?.engagement?.users)}</strong></div>
+      </div>
+      {m && (m.engagement
+        ? <p className="metrics-note">Сессий с сохранённым отчётом: {m.engagement.users}. Действия учитываются с момента добавления кнопок.</p>
+        : <p className="metrics-note">Статистика действий с отчётом пока недоступна.</p>)}
+    </section>
     <section className="formulas">
       <h2>Как считаем</h2>
       <dl>
@@ -57,6 +73,8 @@ function MetricsPage() {
         <div><dt>Сохранено отчётов</dt><dd>Попытки, по которым сохранился отчёт. Доля считается от всех начатых попыток. В «Моих проверках» видны только отчёты вашей сессии.</dd></div>
         <div><dt>Ошибки без отчёта</dt><dd>Попытки, по которым записана ошибка и пока нет сохранённого отчёта. Доля считается от всех начатых попыток. Если повтор удался, попытка учитывается как успешная.</dd></div>
         <div><dt>Медианное время до отчёта</dt><dd>Середина ряда длительностей успешных попыток. Отсчёт идёт от первого запуска до сохранения, включая ожидание между неудачным запуском и успешным повтором.</dd></div>
+        <div><dt>Скопировали правки</dt><dd>Доля уникальных сессий с сохранённым отчётом, в которых хотя бы раз успешно скопировали правки. Это косвенный признак применения совета.</dd></div>
+        <div><dt>Скачали отчёт</dt><dd>Доля уникальных сессий с сохранённым отчётом, в которых хотя бы раз запустили скачивание через кнопку. Печать через браузер в эту долю не входит.</dd></div>
       </dl>
       <p>Статистика включает старые запуски. События не содержат названия модели, поэтому разбивки по провайдерам пока нет.</p>
     </section>

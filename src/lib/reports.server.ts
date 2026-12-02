@@ -120,3 +120,62 @@ export async function readMetrics(isExample: boolean) {
   const r = (data as Array<Record<string, number | null>>)[0];
   return r ? { attempts: Number(r['attempts']), saved: Number(r['saved']), failed: Number(r['failed']), successRate: Number(r['success_rate']), failureRate: Number(r['failure_rate']), medianMs: r['median_ms'] == null ? null : Number(r['median_ms']) } : null;
 }
+
+type ReportAction = 'advice_copied' | 'report_downloaded';
+
+export async function recordReportAction(userId: string, reportId: string, action: ReportAction) {
+  const markers = ['advice_copied', 'report_downloaded'] as const;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const { data, error } = await db.from('reports').select('report')
+      .eq('id', reportId).eq('user_id', userId).maybeSingle();
+    if (error) throw new Error('Не удалось учесть действие с отчётом.');
+    if (!data) return false;
+    const report = data.report as Record<string, unknown>;
+    if (report[action] === true) return true;
+
+    let update = db.from('reports').update({ report: { ...report, [action]: true } })
+      .eq('id', reportId).eq('user_id', userId);
+    // Guard both markers so copying and downloading at the same time preserve both actions.
+    for (const marker of markers) {
+      const path = `report->>${marker}`;
+      update = report[marker] == null ? update.is(path, null) : update.eq(path, String(report[marker]));
+    }
+    const result = await update.select('id').maybeSingle();
+    if (result.error) throw new Error('Не удалось учесть действие с отчётом.');
+    if (result.data) return true;
+  }
+  throw new Error('Не удалось учесть действие с отчётом.');
+}
+
+export async function readReportEngagement(isExample: boolean) {
+  const users = new Set<string>();
+  const copied = new Set<string>();
+  const downloaded = new Set<string>();
+  const pageSize = 500;
+  let after: string | undefined;
+
+  while (true) {
+    let query = db.from('reports')
+      .select('id,user_id,advice_copied:report->>advice_copied,report_downloaded:report->>report_downloaded')
+      .eq('is_example', isExample).order('id').limit(pageSize);
+    if (after) query = query.gt('id', after);
+    const { data, error } = await query;
+    if (error) return null;
+    const rows = data as Array<{
+      id: string;
+      user_id: string;
+      advice_copied: string | null;
+      report_downloaded: string | null;
+    }>;
+    for (const row of rows) {
+      users.add(row.user_id);
+      if (row.advice_copied === 'true') copied.add(row.user_id);
+      if (row.report_downloaded === 'true') downloaded.add(row.user_id);
+    }
+    const last = rows.at(-1);
+    if (!last) break;
+    after = last.id;
+  }
+
+  return { users: users.size, copied: copied.size, downloaded: downloaded.size };
+}

@@ -33,6 +33,6 @@ use the editor.
 - Keep report schemas, exact-quote validation and unique-attempt metric calculations in the reports feature module so UI and future server analysis share the same contract.
 - Never substitute canned results or browser-local report persistence for real analysis and saving; surface the real failure instead.
 - Run resume analysis through the authenticated TanStack server function (`src/lib/reports.functions.ts`). The server calls DeepSeek through Polza.ai from `src/lib/reports.server.ts`.
-- Users get an anonymous Supabase session; reports are written only by the server via save_analysis_report and read by owners through RLS.
+- Users get an anonymous Supabase session; analysis results are saved by the server via save_analysis_report and read by owners through RLS. Only the authenticated server function may mark copy and download actions on a report owned by the session.
 - Apply the reviewed schema only after explicit approval; draft SQL in docs is not an applied migration.
 - Read `POLZA_API_KEY` from the server environment. Keep native TLS verification enabled and save only schema- and quote-validated reports.

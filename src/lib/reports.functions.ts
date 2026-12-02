@@ -15,6 +15,21 @@ export const getMetrics = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ isExample: z.boolean() }).parse(d))
   .handler(async ({ data }) => {
-    const { readMetrics } = await import('./reports.server');
-    return readMetrics(data.isExample);
+    const { readMetrics, readReportEngagement } = await import('./reports.server');
+    const [analysis, engagement] = await Promise.all([
+      readMetrics(data.isExample),
+      readReportEngagement(data.isExample).catch(() => null),
+    ]);
+    return analysis ? { ...analysis, engagement } : null;
+  });
+
+export const trackReportAction = createServerFn({ method: 'POST' })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => z.object({
+    reportId: z.uuid(),
+    action: z.enum(['advice_copied', 'report_downloaded']),
+  }).parse(data))
+  .handler(async ({ data, context }) => {
+    const { recordReportAction } = await import('./reports.server');
+    return recordReportAction(context.userId, data.reportId, data.action);
   });

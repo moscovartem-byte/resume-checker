@@ -305,7 +305,7 @@
 @media print {
   @page { margin: 12mm; }
   .app-header, .intro, .workspace, .app-footer, .report-section > button,
-  .evidence-toggle, .report-filter-state, .history-list, .history-privacy { display: none; }
+  .evidence-toggle, .report-filter-state, .report-actions, .history-list, .history-privacy { display: none; }
   .page-shell { padding: 0; }
   .report-section { border: 0; margin: 0; padding: 0; }
   /* Paginate the report as blocks so a card can move to the next sheet as a unit. */
@@ -396,3 +396,12 @@
   .form-actions .example-button { min-width: 0; }
 }
 .metrics-note { margin-top: 10px; color: var(--muted-foreground); font-size: 13px; }
+
+.report-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.report-actions button { min-height: 44px; }
+.report-action-feedback { font-size: 13px; color: var(--muted-foreground); }
+.report-export-actions { margin-top: 16px; }
+.engagement-metrics { margin-top: 26px; }
+.engagement-metrics h2 { font-size: 18px; font-weight: 700; }
+.engagement-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 12px; }
+.engagement-grid .metric strong { font-size: clamp(20px, 4vw, 30px); }
