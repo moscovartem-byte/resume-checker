@@ -314,3 +314,58 @@
   .report-priorities li, .advice, .explanation, .requirement blockquote { font-size: 10pt; }
   .evidence-toggle + .requirement-details { margin-top: 6px; }
 }
+
+.example-picker {
+  width: min(520px, calc(100vw - 24px));
+  max-height: min(70dvh, var(--radix-popover-content-available-height, 70dvh));
+  overflow: auto;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.example-picker h3 { font-size: 16px; font-weight: 800; margin-bottom: 12px; }
+.example-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.example-option {
+  width: 100%;
+  min-height: 66px;
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 15px;
+  align-items: center;
+  gap: 8px;
+  padding: 9px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--foreground);
+  text-align: left;
+  cursor: pointer;
+}
+.example-option:hover, .example-option[aria-pressed="true"] {
+  border-color: var(--success);
+  background: var(--secondary);
+}
+.example-option:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+.example-option-icon {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  background: var(--success-soft);
+  color: var(--success);
+}
+.example-option-copy { display: grid; gap: 4px; overflow-wrap: anywhere; }
+.example-option-copy strong { font-size: 13px; font-weight: 800; line-height: 1.35; }
+.example-option-copy > span, .example-option-arrow { color: var(--muted-foreground); }
+.example-option-copy > span { font-size: 11px; line-height: 1.4; }
+.example-button > svg:last-child { transition: transform 150ms ease; }
+.example-button[data-state="open"] > svg:last-child { transform: rotate(180deg); }
+.example-label:empty { margin: 0; }
+
+@media (max-width: 540px) {
+  .example-picker { padding: 12px; }
+  .example-options { grid-template-columns: minmax(0, 1fr); }
+  .example-option { min-height: 58px; }
+  .example-option-copy strong { font-size: 14px; }
+  .submit-row .example-label { margin-left: 0; font-size: 12px; }
+}

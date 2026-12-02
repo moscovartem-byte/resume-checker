@@ -1,9 +1,11 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Sparkles, FileText, BriefcaseBusiness, ShieldCheck, LoaderCircle, Check, CircleMinus, ArrowUpRight } from 'lucide-react';
+import { ArrowRight, Sparkles, FileText, BriefcaseBusiness, ShieldCheck, LoaderCircle, Check, CircleMinus, ArrowUpRight, BarChart3, ChevronDown, Code2, Database, Megaphone } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { AppHeader } from '@/components/app-header';
-import { exampleResume, exampleVacancy, validateText, type StoredReport } from '@/features/reports/model';
+import { validateText, type StoredReport } from '@/features/reports/model';
+import { resumeExamples, type ResumeExample } from '@/features/reports/examples';
 import { analyze } from '@/features/reports/service';
 import { ReportView } from '@/features/reports/report-view';
 
@@ -17,10 +19,18 @@ export const Route = createFileRoute('/')({
   ] }), component: Index,
 });
 
+const exampleIcons = {
+  'data-analyst': BarChart3,
+  'digital-marketer': Megaphone,
+  'frontend-developer': Code2,
+  'data-engineer': Database,
+};
+
 function Index() {
   const [resume, setResume] = useState('');
   const [vacancy, setVacancy] = useState('');
-  const [isExample, setIsExample] = useState(false);
+  const [example, setExample] = useState<ResumeExample | null>(null);
+  const [examplesOpen, setExamplesOpen] = useState(false);
   const [privacy, setPrivacy] = useState(false);
   const [errors, setErrors] = useState<{ resume?: string; vacancy?: string; privacy?: string }>({});
   const [busy, setBusy] = useState(false);
@@ -41,8 +51,16 @@ function Index() {
     requestAnimationFrame(() => resumeRef.current?.focus());
   }
 
-  function loadExample() {
-    setFormCollapsed(false); setResume(exampleResume); setVacancy(exampleVacancy); setIsExample(true); setErrors({}); setFailure(''); setReport(null); setPrivacy(false); attempt.current = null;
+  function loadExample(next: ResumeExample) {
+    setResume(next.resume);
+    setVacancy(next.vacancy);
+    setExample(next);
+    setExamplesOpen(false);
+    setErrors({});
+    setFailure('');
+    setReport(null);
+    setPrivacy(false);
+    attempt.current = null;
   }
   async function submit() {
     if (lock.current) return;
@@ -53,7 +71,7 @@ function Index() {
     lock.current = true; setBusy(true); setFailure(''); setReport(null);
     attempt.current ??= crypto.randomUUID();
     try {
-      setReport(await analyze({ resume, vacancy, isExample, attemptId: attempt.current }));
+      setReport(await analyze({ resume, vacancy, isExample: example !== null, attemptId: attempt.current }));
       setFormCollapsed(true);
       attempt.current = null;
     }
@@ -67,12 +85,41 @@ function Index() {
     <section className="workspace" aria-label="Проверка резюме"><div className="workspace-heading"><div className="step-heading"><h2>{formCollapsed ? 'Резюме и вакансия' : 'Добавьте тексты'}</h2></div>
       {formCollapsed
         ? <Button type="button" variant="outline" className="edit-texts-button" onClick={editTexts} aria-controls="resume-form" aria-expanded={false}>Изменить тексты</Button>
-        : <Button type="button" variant="ghost" onClick={loadExample} disabled={busy} className="example-button"><Sparkles size={16}/> Учебный пример</Button>}</div>
+        : <Popover open={examplesOpen} onOpenChange={setExamplesOpen}>
+          <PopoverTrigger asChild>
+            <Button type="button" variant="outline" disabled={busy} className="example-button">
+              <Sparkles size={16} aria-hidden="true" /> Учебные примеры <ChevronDown size={15} aria-hidden="true" />
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent align="end" sideOffset={8} collisionPadding={12} className="example-picker" aria-labelledby="example-picker-title">
+            <h3 id="example-picker-title">Выберите профессию</h3>
+            <ul className="example-options">
+              {resumeExamples.map(option => {
+                const Icon = exampleIcons[option.id];
+                return <li key={option.id}>
+                  <button
+                    type="button"
+                    className="example-option"
+                    aria-pressed={example?.id === option.id}
+                    onClick={() => loadExample(option)}
+                  >
+                    <span className="example-option-icon"><Icon size={19} aria-hidden="true" /></span>
+                    <span className="example-option-copy">
+                      <strong>{option.title}</strong>
+                      <span>{option.skills}</span>
+                    </span>
+                    <ArrowRight className="example-option-arrow" size={15} aria-hidden="true" />
+                  </button>
+                </li>;
+              })}
+            </ul>
+          </PopoverContent>
+        </Popover>}</div>
       <form id="resume-form" hidden={formCollapsed} onSubmit={e => { e.preventDefault(); void submit(); }} noValidate>
-        <div className="editor-grid"><div className="editor"><label htmlFor="resume"><FileText size={18}/><span>Текст резюме</span><span className="editor-tag">ВАШ ОПЫТ</span></label><textarea ref={resumeRef} id="resume" placeholder={'Вставьте резюме без имени и контактов.\n\nДобавьте образование, учебные проекты, практику, стажировки, подработку и навыки.'} value={resume} disabled={busy} aria-invalid={Boolean(errors.resume)} aria-describedby={errors.resume ? 'resume-error' : undefined} onChange={e => { setResume(e.target.value); setIsExample(false); attempt.current = null; }}/><div className="editor-footer"><span>Учебные проекты тоже считаются опытом</span><span>{resume.length.toLocaleString('ru-RU')} / 20 000</span></div>{errors.resume && <p className="field-error" id="resume-error">{errors.resume}</p>}</div>
-        <div className="editor"><label htmlFor="vacancy"><BriefcaseBusiness size={18}/><span>Текст вакансии</span><span className="editor-tag">ТРЕБОВАНИЯ</span></label><textarea id="vacancy" placeholder={'Вставьте описание интересующей вакансии.\n\nОсобенно важны требования к кандидату, задачи и ожидаемые навыки.'} value={vacancy} disabled={busy} aria-invalid={Boolean(errors.vacancy)} aria-describedby={errors.vacancy ? 'vacancy-error' : undefined} onChange={e => { setVacancy(e.target.value); setIsExample(false); attempt.current = null; }}/><div className="editor-footer"><span>Полный текст или только требования</span><span>{vacancy.length.toLocaleString('ru-RU')} / 20 000</span></div>{errors.vacancy && <p className="field-error" id="vacancy-error">{errors.vacancy}</p>}</div></div>
+        <div className="editor-grid"><div className="editor"><label htmlFor="resume"><FileText size={18}/><span>Текст резюме</span><span className="editor-tag">ВАШ ОПЫТ</span></label><textarea ref={resumeRef} id="resume" placeholder={'Вставьте резюме без имени и контактов.\n\nДобавьте образование, учебные проекты, практику, стажировки, подработку и навыки.'} value={resume} disabled={busy} aria-invalid={Boolean(errors.resume)} aria-describedby={errors.resume ? 'resume-error' : undefined} onChange={e => { setResume(e.target.value); setExample(null); attempt.current = null; }}/><div className="editor-footer"><span>Учебные проекты тоже считаются опытом</span><span>{resume.length.toLocaleString('ru-RU')} / 20 000</span></div>{errors.resume && <p className="field-error" id="resume-error">{errors.resume}</p>}</div>
+        <div className="editor"><label htmlFor="vacancy"><BriefcaseBusiness size={18}/><span>Текст вакансии</span><span className="editor-tag">ТРЕБОВАНИЯ</span></label><textarea id="vacancy" placeholder={'Вставьте описание интересующей вакансии.\n\nОсобенно важны требования к кандидату, задачи и ожидаемые навыки.'} value={vacancy} disabled={busy} aria-invalid={Boolean(errors.vacancy)} aria-describedby={errors.vacancy ? 'vacancy-error' : undefined} onChange={e => { setVacancy(e.target.value); setExample(null); attempt.current = null; }}/><div className="editor-footer"><span>Полный текст или только требования</span><span>{vacancy.length.toLocaleString('ru-RU')} / 20 000</span></div>{errors.vacancy && <p className="field-error" id="vacancy-error">{errors.vacancy}</p>}</div></div>
         <div className="privacy-note"><ShieldCheck size={20}/><div><strong>Пусть личное останется личным</strong><p>Перед отправкой удалите имя, телефон и email. Полные тексты не сохраняются в истории.</p><label className="privacy-confirm"><input type="checkbox" checked={privacy} disabled={busy} onChange={e => setPrivacy(e.target.checked)}/> Я удалил(а) личные данные из обоих текстов</label>{errors.privacy && <p className="field-error">{errors.privacy}</p>}</div></div>
-        <div className="submit-row"><Button type="submit" size="lg" disabled={busy} className="check-button">{busy ? <><LoaderCircle className="spinner"/> Анализируем резюме…</> : <>Проверить резюме <ArrowRight size={18}/></>}</Button>{isExample && <span className="example-label">Учебный пример</span>}</div>
+        <div className="submit-row"><Button type="submit" size="lg" disabled={busy} className="check-button">{busy ? <><LoaderCircle className="spinner"/> Анализируем резюме…</> : <>Проверить резюме <ArrowRight size={18}/></>}</Button><span role="status" className="example-label">{example ? `Учебный пример · ${example.title}` : ''}</span></div>
         {failure && <div role="alert" className="service-error"><strong>Не удалось выполнить проверку</strong><p>{failure}</p><Button type="button" variant="outline" onClick={() => void submit()} disabled={busy}>Повторить попытку</Button></div>}
       </form>
     </section>
