@@ -308,11 +308,28 @@
   .evidence-toggle, .report-filter-state, .history-list, .history-privacy { display: none; }
   .page-shell { padding: 0; }
   .report-section { border: 0; margin: 0; padding: 0; }
-  .report-priorities, .requirement-parts li { break-inside: avoid; }
+  /* Paginate the report as blocks so a card can move to the next sheet as a unit. */
+  .requirements, .requirement-parts, .report-priorities ol { display: block; }
+  .requirement + .requirement,
+  .requirement-parts li + li,
+  .report-priorities li + li { margin-top: 8px; }
+  .section-heading, .report-priorities, .status-summary,
+  .requirement, .requirement-parts li, .requirement blockquote {
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+  .section-heading, .report-priorities h3, .requirements-heading,
+  .requirement-top, .requirement-details > .explanation:has(+ .requirement-parts) {
+    page-break-after: avoid;
+    break-after: avoid;
+  }
   .requirement { padding: 8px; }
-  .requirement h3, .report-priorities h3, .requirements-heading { break-after: avoid; }
-  .report-priorities li, .advice, .explanation, .requirement blockquote { font-size: 10pt; }
-  .evidence-toggle + .requirement-details { margin-top: 6px; }
+  .report-priorities li, .advice, .explanation, .requirement blockquote {
+    font-size: 10pt;
+    orphans: 2;
+    widows: 2;
+  }
+  .requirement-details { margin-top: 6px; }
 }
 
 .example-picker {
