@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import { ArrowUpRight, Check, ChevronDown, Copy, Download, Quote } from 'lucide-react';
 import { trackReportAction } from '@/lib/reports.functions';
-import { downloadReportText } from './export';
+import { downloadReport } from './export';
 import { Button } from '@/components/ui/button';
 import { getPriorityFixes, statuses, type Requirement, type RequirementStatus, type StoredReport } from './model';
 
@@ -74,8 +74,16 @@ export function ReportView({ report }: { report: StoredReport }) {
     void trackReportAction({ data: { reportId: report.id, action: 'advice_copied' } }).catch(() => {});
   }
 
-  function downloadReport() {
-    downloadReportText(report);
+  const [exportError, setExportError] = useState('');
+
+  function exportReport(format: 'txt' | 'pdf') {
+    try {
+      downloadReport(report, format);
+      setExportError('');
+    } catch {
+      setExportError('Не удалось скачать отчёт. Попробуйте ещё раз.');
+      return;
+    }
     void trackReportAction({ data: { reportId: report.id, action: 'report_downloaded' } }).catch(() => {});
   }
 
@@ -122,10 +130,15 @@ export function ReportView({ report }: { report: StoredReport }) {
       />)}
     </div>
     <div className="report-actions report-export-actions">
-      <Button type="button" variant="outline" onClick={downloadReport}>
-        <Download size={16} aria-hidden="true" /> Скачать отчёт (.txt)
+      <Button type="button" variant="outline" onClick={() => exportReport('txt')}>
+        <Download size={16} aria-hidden="true" /> Скачать TXT
+      </Button>
+      <Button type="button" variant="outline" onClick={() => exportReport('pdf')}>
+        <Download size={16} aria-hidden="true" /> Скачать PDF
       </Button>
       <Button type="button" variant="outline" className="print-report" onClick={() => window.print()}>Печатать отчёт</Button>
+      <span className="report-action-feedback">Печать доступна только в версии для компьютера</span>
+      {exportError && <span role="alert">{exportError}</span>}
     </div>
   </section>;
 }

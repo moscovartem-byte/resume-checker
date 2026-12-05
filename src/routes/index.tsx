@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { AppHeader } from '@/components/app-header';
 import { validateText, type StoredReport } from '@/features/reports/model';
+import { anonymizeText } from '@/features/reports/anonymize';
 import { resumeExamples, type ResumeExample } from '@/features/reports/examples';
 import { analyze } from '@/features/reports/service';
 import { ReportView } from '@/features/reports/report-view';
@@ -42,6 +43,7 @@ function Index() {
   const [previousTexts, setPreviousTexts] = useState<FormTexts | null>(null);
   const hasTexts = resume.length > 0 || vacancy.length > 0;
   const [privacy, setPrivacy] = useState(false);
+  const [privacyFeedback, setPrivacyFeedback] = useState('');
   const [errors, setErrors] = useState<{ resume?: string; vacancy?: string; privacy?: string }>({});
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
@@ -75,6 +77,7 @@ function Index() {
     setFailure('');
     setReport(null);
     setPrivacy(false);
+    setPrivacyFeedback('');
     attempt.current = null;
   }
 
@@ -99,10 +102,26 @@ function Index() {
     setPreviousTexts(null);
     requestAnimationFrame(() => resumeRef.current?.focus());
   }
+  function anonymizeFields() {
+    const cleanResume = anonymizeText(resume);
+    const cleanVacancy = anonymizeText(vacancy);
+    const changed = cleanResume !== resume || cleanVacancy !== vacancy;
+    if (changed) {
+      setResume(cleanResume);
+      setVacancy(cleanVacancy);
+      setPrivacy(false);
+      setErrors({});
+      attempt.current = null;
+    }
+    setPrivacyFeedback(changed
+      ? 'Распознанные данные скрыты. Проверьте оба текста вручную.'
+      : 'Автопроверка ничего не нашла. Проверьте оба текста вручную.');
+  }
+
   async function submit() {
     if (lock.current) return;
     const resumeError = validateText(resume), vacancyError = validateText(vacancy);
-    const next = { ...(resumeError ? { resume: resumeError } : {}), ...(vacancyError ? { vacancy: vacancyError } : {}), ...(!privacy ? { privacy: 'Подтвердите, что удалили личные данные.' } : {}) };
+    const next = { ...(resumeError ? { resume: resumeError } : {}), ...(vacancyError ? { vacancy: vacancyError } : {}), ...(!privacy ? { privacy: 'Подтвердите, что удалили личные данные.' } : anonymizeText(resume) !== resume || anonymizeText(vacancy) !== vacancy ? { privacy: 'В текстах обнаружены личные данные. Нажмите «Обезличить тексты» и проверьте результат.' } : {}) };
     setErrors(next);
     if (Object.keys(next).length) return;
     lock.current = true; setBusy(true); setFailure(''); setReport(null);
@@ -161,9 +180,9 @@ function Index() {
         </Button>
       </div></div>
       <form id="resume-form" hidden={formCollapsed} onSubmit={e => { e.preventDefault(); void submit(); }} noValidate>
-        <div className="editor-grid"><div className="editor"><label htmlFor="resume"><FileText size={18}/><span>Текст резюме</span><span className="editor-tag">ВАШ ОПЫТ</span></label><textarea ref={resumeRef} id="resume" placeholder={'Вставьте резюме без имени и контактов.\n\nДобавьте образование, учебные проекты, практику, стажировки, подработку и навыки.'} value={resume} disabled={busy} onPaste={rememberTexts} aria-invalid={Boolean(errors.resume)} aria-describedby={errors.resume ? 'resume-error' : undefined} onChange={e => { setResume(e.target.value); setExample(null); attempt.current = null; }}/><div className="editor-footer"><span>Учебные проекты тоже считаются опытом</span><span>{resume.length.toLocaleString('ru-RU')} / 20 000</span></div>{errors.resume && <p className="field-error" id="resume-error">{errors.resume}</p>}</div>
-        <div className="editor"><label htmlFor="vacancy"><BriefcaseBusiness size={18}/><span>Текст вакансии</span><span className="editor-tag">ТРЕБОВАНИЯ</span></label><textarea id="vacancy" placeholder={'Вставьте описание интересующей вакансии.\n\nОсобенно важны требования к кандидату, задачи и ожидаемые навыки.'} value={vacancy} disabled={busy} onPaste={rememberTexts} aria-invalid={Boolean(errors.vacancy)} aria-describedby={errors.vacancy ? 'vacancy-error' : undefined} onChange={e => { setVacancy(e.target.value); setExample(null); attempt.current = null; }}/><div className="editor-footer"><span>Полный текст или только требования</span><span>{vacancy.length.toLocaleString('ru-RU')} / 20 000</span></div>{errors.vacancy && <p className="field-error" id="vacancy-error">{errors.vacancy}</p>}</div></div>
-        <div className="privacy-note"><ShieldCheck size={20}/><div><strong>Пусть личное останется личным</strong><p>Перед отправкой удалите имя, телефон и email. Полные тексты не сохраняются в истории.</p><label className="privacy-confirm"><input type="checkbox" checked={privacy} disabled={busy} onChange={e => setPrivacy(e.target.checked)}/> Я удалил(а) личные данные из обоих текстов</label>{errors.privacy && <p className="field-error">{errors.privacy}</p>}</div></div>
+        <div className="editor-grid"><div className="editor"><label htmlFor="resume"><FileText size={18}/><span>Текст резюме</span><span className="editor-tag">ВАШ ОПЫТ</span></label><textarea ref={resumeRef} id="resume" placeholder={'Вставьте резюме без имени и контактов.\n\nДобавьте образование, учебные проекты, практику, стажировки, подработку и навыки.'} value={resume} disabled={busy} onPaste={rememberTexts} aria-invalid={Boolean(errors.resume)} aria-describedby={errors.resume ? 'resume-error' : undefined} onChange={e => { setResume(e.target.value); setExample(null); setPrivacy(false); setPrivacyFeedback(''); attempt.current = null; }}/><div className="editor-footer"><span>Учебные проекты тоже считаются опытом</span><span>{resume.length.toLocaleString('ru-RU')} / 20 000</span></div>{errors.resume && <p className="field-error" id="resume-error">{errors.resume}</p>}</div>
+        <div className="editor"><label htmlFor="vacancy"><BriefcaseBusiness size={18}/><span>Текст вакансии</span><span className="editor-tag">ТРЕБОВАНИЯ</span></label><textarea id="vacancy" placeholder={'Вставьте описание интересующей вакансии.\n\nОсобенно важны требования к кандидату, задачи и ожидаемые навыки.'} value={vacancy} disabled={busy} onPaste={rememberTexts} aria-invalid={Boolean(errors.vacancy)} aria-describedby={errors.vacancy ? 'vacancy-error' : undefined} onChange={e => { setVacancy(e.target.value); setExample(null); setPrivacy(false); setPrivacyFeedback(''); attempt.current = null; }}/><div className="editor-footer"><span>Полный текст или только требования</span><span>{vacancy.length.toLocaleString('ru-RU')} / 20 000</span></div>{errors.vacancy && <p className="field-error" id="vacancy-error">{errors.vacancy}</p>}</div></div>
+        <div className="privacy-note"><ShieldCheck size={20}/><div><strong>Пусть личное останется личным</strong><p>Перед отправкой удалите имена, контакты и другие личные данные. Полные тексты не сохраняются в истории.</p><Button type="button" variant="outline" disabled={busy || !hasTexts} onClick={anonymizeFields}>Обезличить тексты</Button><p role="status">{privacyFeedback}</p><label className="privacy-confirm"><input type="checkbox" checked={privacy} disabled={busy} onChange={e => setPrivacy(e.target.checked)}/> Я удалил(а) личные данные из обоих текстов</label>{errors.privacy && <p className="field-error">{errors.privacy}</p>}</div></div>
         <div className="submit-row"><Button type="submit" size="lg" disabled={busy} className="check-button">{busy ? <><LoaderCircle className="spinner"/> Анализируем резюме…</> : <>Проверить резюме <ArrowRight size={18}/></>}</Button><span role="status" className="example-label">{example ? `Учебный пример · ${example.title}` : ''}</span></div>
         {failure && <div role="alert" className="service-error"><strong>Не удалось выполнить проверку</strong><p>{failure}</p><Button type="button" variant="outline" onClick={() => void submit()} disabled={busy}>Повторить попытку</Button></div>}
       </form>

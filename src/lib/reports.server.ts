@@ -1,3 +1,4 @@
+import { anonymizeText } from '@/features/reports/anonymize';
 import { ZodError } from 'zod';
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import { validateReport, type Report, type StoredReport } from '@/features/reports/model';
@@ -152,6 +153,9 @@ export type AnalyzeResult = { ok: true; report: StoredReport } | { ok: false; er
 
 export async function runAnalysis(userId: string, input: { resume: string; vacancy: string; isExample: boolean; attemptId: string }): Promise<AnalyzeResult> {
   const { attemptId, isExample } = input;
+  if (anonymizeText(input.resume) !== input.resume || anonymizeText(input.vacancy) !== input.vacancy) {
+    return { ok: false, code: 'personal_data', error: 'Обезличьте резюме и вакансию перед проверкой.' };
+  }
   const started = await db.from('events').insert({ attempt_id: attemptId, user_id: userId, is_example: isExample, event_type: 'analysis_started' });
   if (started.error && started.error.code !== '23505') return { ok: false, code: 'events', error: 'Не удалось начать попытку.' };
   const owner = await db.from('events').select('user_id,is_example').eq('attempt_id', attemptId).eq('event_type', 'analysis_started').single();

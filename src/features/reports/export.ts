@@ -1,3 +1,4 @@
+import { createReportPdf } from './pdf-export';
 import type { Report } from './model';
 
 export function formatReportText(report: Report): string {
@@ -16,8 +17,10 @@ export function formatReportText(report: Report): string {
   return [report.title, ...requirements].join('\n\n') + '\n';
 }
 
-export function downloadReportText(report: Report): void {
-  const url = URL.createObjectURL(new Blob([formatReportText(report)], { type: 'text/plain;charset=utf-8' }));
+export function downloadReport(report: Report, format: 'txt' | 'pdf'): void {
+  const text = formatReportText(report);
+  const file = format === 'pdf' ? createReportPdf(text) : new Blob([text], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(file);
   // Some previews and mobile browsers can ignore the download attribute.
   // Keep any fallback navigation inside the hidden frame.
   const frame = document.createElement('iframe');
@@ -28,7 +31,7 @@ export function downloadReportText(report: Report): void {
 
   const link = document.createElement('a');
   link.href = url;
-  link.download = 'resume-checker-report.txt';
+  link.download = `resume-checker-report.${format}`;
   link.target = frame.name;
   link.hidden = true;
   link.addEventListener('click', event => event.stopPropagation(), { once: true });
