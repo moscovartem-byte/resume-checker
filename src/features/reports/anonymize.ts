@@ -36,13 +36,23 @@ const personalData = [
   /(?<![\p{L}\d@])@[a-z\d_]{5,32}\b/gi,
 ];
 
-export function anonymizeText(text: string): string {
-  const redacted = personalData.reduce((result, pattern) => result.replace(pattern, '«Удалено»'), text);
-  const lines = redacted.split('\n');
+const emptyContactLabel = /^[ \t]*(?:e-?mail|почта|электронная почта|телефон|тел\.?|мобильный|phone|telegram|whatsapp)[ \t]*:?[ \t]*$/iu;
 
-  // Two-word names are more ambiguous, so check only the document header.
-  for (let i = 0; i < Math.min(lines.length, 3); i++) {
-    lines[i] = lines[i].replace(shortNameHeading, '«Удалено»');
+export function anonymizeText(text: string): string {
+  const lines: string[] = [];
+  let headerLines = 0;
+  for (const rawLine of text.split(/(?<=\n)/u)) {
+    const original = rawLine.replace(/\r?\n$/u, '');
+    let clean = personalData.reduce((result, pattern) => result.replace(pattern, ''), original);
+    if (headerLines < 3) clean = clean.replace(shortNameHeading, '');
+    if (clean !== original) {
+      clean = clean.trimEnd();
+      if (!/^[ \t]*[|—–,]/u.test(original)) clean = clean.replace(/^[ \t]*[|—–,][ \t]*/u, '');
+      if (!clean.trim() || emptyContactLabel.test(clean)) continue;
+    }
+    if (clean.trim()) headerLines++;
+    lines.push(clean + rawLine.slice(original.length));
   }
-  return lines.join('\n');
+
+  return lines.join('').replace(/\r?\n$/u, ending => text.endsWith('\n') ? ending : '');
 }
