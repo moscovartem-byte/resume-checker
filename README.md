@@ -6,7 +6,9 @@
 
 [Открыть проект Resume Checker](https://rezume-master-ru.lovable.app/)
 
-[Отчёт о тестировании MVP](%D0%9E%D1%82%D1%87%D0%B5%D1%82.docx)
+[Скачать отчёт о тестировании (DOCX)](https://github.com/moscovartem-byte/resume-checker/raw/refs/heads/main/%D0%9E%D1%82%D1%87%D0%B5%D1%82.docx)
+
+[Посмотреть отчёт о тестировании (Markdown)](docs/testing-report.md)
 
 ## Использование
 
