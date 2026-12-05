@@ -17,6 +17,21 @@ export function formatReportText(report: Report): string {
   return [report.title, ...requirements].join('\n\n') + '\n';
 }
 
+export async function shareReportText(text: string): Promise<'shared' | 'cancelled' | 'unavailable'> {
+  if (!navigator.share || !navigator.canShare) return 'unavailable';
+
+  try {
+    const file = new File([text], 'resume-checker-report.txt', { type: 'text/plain' });
+    const payload = { files: [file] };
+    if (!navigator.canShare(payload)) return 'unavailable';
+
+    await navigator.share(payload);
+    return 'shared';
+  } catch (error) {
+    return error instanceof DOMException && error.name === 'AbortError' ? 'cancelled' : 'unavailable';
+  }
+}
+
 export function downloadReport(report: Report, format: 'txt' | 'pdf', onStart: () => void): void {
   const text = formatReportText(report);
   const file = format === 'pdf' ? createReportPdf(text) : new Blob([text], { type: 'text/plain;charset=utf-8' });

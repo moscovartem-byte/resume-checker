@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import { ArrowUpRight, Check, ChevronDown, Copy, Download, Quote } from 'lucide-react';
 import { trackReportAction } from '@/lib/reports.functions';
-import { downloadReport } from './export';
+import { downloadReport, formatReportText, shareReportText } from './export';
 import { recordDownloadStart } from './download-metrics';
 import { Button } from '@/components/ui/button';
 import { getPriorityFixes, statuses, type Requirement, type RequirementStatus, type StoredReport } from './model';
@@ -57,6 +57,10 @@ function RequirementCard({ item, filtered }: { item: Requirement; filtered: bool
 export function ReportView({ report }: { report: StoredReport }) {
   const [filter, setFilter] = useState<RequirementStatus | null>(null);
   const [copyFeedback, setCopyFeedback] = useState('');
+  const [exportError, setExportError] = useState('');
+  const [mobileExportFeedback, setMobileExportFeedback] = useState('');
+  const [manualExportText, setManualExportText] = useState('');
+  const [savingText, setSavingText] = useState(false);
   const headingId = useId();
   const fixes = getPriorityFixes(report.requirements);
   const counts = statuses.map(status => report.requirements.filter(item => item.status === status).length);
@@ -75,7 +79,28 @@ export function ReportView({ report }: { report: StoredReport }) {
     void trackReportAction({ data: { reportId: report.id, action: 'advice_copied' } }).catch(() => {});
   }
 
-  const [exportError, setExportError] = useState('');
+  async function saveReportText(copyOnly = false) {
+    const text = formatReportText(report);
+    setSavingText(true);
+    setMobileExportFeedback('');
+    setManualExportText('');
+    try {
+      const shared = copyOnly ? 'unavailable' : await shareReportText(text);
+      if (shared === 'cancelled') return;
+      if (shared === 'shared') {
+        setMobileExportFeedback('Текстовый файл передан через меню «Поделиться».');
+      } else {
+        await navigator.clipboard.writeText(text);
+        setMobileExportFeedback('Полный текст отчёта скопирован. Вставьте его в заметки или сообщение.');
+      }
+      recordDownloadStart(report.id);
+    } catch {
+      setManualExportText(text);
+      setMobileExportFeedback('Выделите и скопируйте текст отчёта вручную.');
+    } finally {
+      setSavingText(false);
+    }
+  }
 
   function exportReport(format: 'txt' | 'pdf') {
     try {
@@ -130,6 +155,24 @@ export function ReportView({ report }: { report: StoredReport }) {
       />)}
     </div>
     <div className="report-actions report-export-actions">
+      <div className="w-full space-y-2 md:hidden">
+        <Button type="button" variant="outline" disabled={savingText} onClick={() => saveReportText()}>
+          <Download size={16} aria-hidden="true" /> Сохранить текст отчёта
+        </Button>
+        <p className="report-action-feedback" role="status">{mobileExportFeedback}</p>
+        {manualExportText && <>
+          <Button type="button" variant="outline" disabled={savingText} onClick={() => saveReportText(true)}>
+            <Copy size={16} aria-hidden="true" /> Скопировать текст отчёта
+          </Button>
+          <textarea
+            aria-label="Полный текст отчёта"
+            className="w-full rounded border border-input bg-background p-2 text-sm"
+            rows={6}
+            readOnly
+            value={manualExportText}
+          />
+        </>}
+      </div>
       <Button type="button" variant="outline" onClick={() => exportReport('txt')}>
         <Download size={16} aria-hidden="true" /> Скачать TXT
       </Button>
