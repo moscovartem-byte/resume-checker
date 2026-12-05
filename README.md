@@ -6,7 +6,7 @@
 
 [Открыть проект Resume Checker](https://rezume-master-ru.lovable.app/)
 
-[Отчёт о тестировании MVP](https://chatgpt.com/library?file_id=libfile_8add6bd10b208191a9e339a12b2e9fbc&account_id=personal)
+[Отчёт о тестировании MVP](%D0%9E%D1%82%D1%87%D0%B5%D1%82.docx)
 
 ## Использование
 
