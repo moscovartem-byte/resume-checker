@@ -17,7 +17,7 @@ export function formatReportText(report: Report): string {
   return [report.title, ...requirements].join('\n\n') + '\n';
 }
 
-export function downloadReport(report: Report, format: 'txt' | 'pdf'): void {
+export function downloadReport(report: Report, format: 'txt' | 'pdf', onStart: () => void): void {
   const text = formatReportText(report);
   const file = format === 'pdf' ? createReportPdf(text) : new Blob([text], { type: 'text/plain;charset=utf-8' });
   const url = URL.createObjectURL(file);
@@ -38,6 +38,8 @@ export function downloadReport(report: Report, format: 'txt' | 'pdf'): void {
 
   document.body.append(frame, link);
   try {
+    // Persist the action before the browser opens its preview or share sheet.
+    onStart();
     link.click();
   } finally {
     link.remove();

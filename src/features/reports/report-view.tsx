@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import { ArrowUpRight, Check, ChevronDown, Copy, Download, Quote } from 'lucide-react';
 import { trackReportAction } from '@/lib/reports.functions';
 import { downloadReport } from './export';
+import { recordDownloadStart } from './download-metrics';
 import { Button } from '@/components/ui/button';
 import { getPriorityFixes, statuses, type Requirement, type RequirementStatus, type StoredReport } from './model';
 
@@ -78,13 +79,12 @@ export function ReportView({ report }: { report: StoredReport }) {
 
   function exportReport(format: 'txt' | 'pdf') {
     try {
-      downloadReport(report, format);
+      downloadReport(report, format, () => recordDownloadStart(report.id));
       setExportError('');
     } catch {
       setExportError('Не удалось скачать отчёт. Попробуйте ещё раз.');
       return;
     }
-    void trackReportAction({ data: { reportId: report.id, action: 'report_downloaded' } }).catch(() => {});
   }
 
   return <section className="report-section" aria-labelledby={headingId}>

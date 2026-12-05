@@ -1,5 +1,6 @@
 import { supabase } from '@/integrations/supabase/client';
 import { analyzeResume, getMetrics } from '@/lib/reports.functions';
+import { flushDownloadMetrics } from './download-metrics';
 import { reportSchema, type StoredReport } from './model';
 
 export class AnalysisError extends Error {}
@@ -35,5 +36,6 @@ export async function listReports(): Promise<StoredReport[]> {
 
 export async function loadMetrics(isExample: boolean) {
   await ensureSession();
+  await flushDownloadMetrics();
   return getMetrics({ data: { isExample } });
 }
