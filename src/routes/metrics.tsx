@@ -41,7 +41,7 @@ function MetricsPage() {
   return <><AppHeader /><main className="page-shell secondary-page">
     <h1>Метрики<span className="headline-dot">.</span></h1>
     <div className="metrics-heading">
-      <p className="page-description">Статистика проверок за всё время. Учебные и обычные попытки считаются отдельно.</p>
+      <p className="page-description">Статистика ваших проверок за всё время. Учебные и обычные попытки считаются отдельно.</p>
       <div className="segmented" role="group" aria-label="Тип проверок">
         <Button variant={example ? 'ghost' : 'secondary'} onClick={() => setExample(false)} aria-pressed={!example}>Обычные</Button>
         <Button variant={example ? 'secondary' : 'ghost'} onClick={() => setExample(true)} aria-pressed={example}>Учебные</Button>

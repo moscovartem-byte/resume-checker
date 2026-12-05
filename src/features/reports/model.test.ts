@@ -95,9 +95,9 @@ describe('Recovery for long reports', () => {
     const resume = 'Описание проекта и результатов. '.repeat(400) + exampleResume;
     const requirements = [fixture.requirements[0], { ...fixture.requirements[0], quote: 'Применял оконные функции SQL.' }];
     const report = validateReport({ ...fixture, requirements }, resume, { recoverUnverifiedEvidence: true });
-    expect(report.requirements[0].status).toBe('Подтверждено');
+    expect(report.requirements[0]?.status).toBe('Подтверждено');
     expect(report.requirements[1]).toMatchObject({ status: 'Не отражено', quote: '' });
-    expect(report.requirements[1].explanation).not.toBe(requirements[1].explanation);
+    expect(report.requirements[1]?.explanation).not.toBe(requirements[1]?.explanation);
   });
 
   it('recalculates a group after removing an unverified quote', () => {

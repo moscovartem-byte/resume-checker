@@ -170,11 +170,37 @@ export async function runAnalysis(userId: string, input: { resume: string; vacan
   }
 }
 
-export async function readMetrics(isExample: boolean) {
-  const { data, error } = await db.rpc('analysis_metrics', { p_is_example: isExample });
-  if (error) return null;
-  const r = (data as Array<Record<string, number | null>>)[0];
-  return r ? { attempts: Number(r['attempts']), saved: Number(r['saved']), failed: Number(r['failed']), successRate: Number(r['success_rate']), failureRate: Number(r['failure_rate']), medianMs: r['median_ms'] == null ? null : Number(r['median_ms']) } : null;
+// Metrics are scoped to the calling session so no user can see other people's activity.
+export async function readMetrics(userId: string, isExample: boolean) {
+  const rows: Array<{ attempt_id: string; event_type: string; created_at: string }> = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await db.from('events').select('attempt_id,event_type,created_at')
+      .eq('user_id', userId).eq('is_example', isExample).order('id').range(from, from + 999);
+    if (error) return null;
+    rows.push(...data);
+    if (data.length < 1000) break;
+  }
+  const grouped = new Map<string, { started?: number; saved?: number; failed: boolean }>();
+  for (const r of rows) {
+    const g = grouped.get(r.attempt_id) ?? { failed: false };
+    const t = Date.parse(r.created_at);
+    if (r.event_type === 'analysis_started') g.started = Math.min(g.started ?? t, t);
+    if (r.event_type === 'analysis_saved') g.saved = Math.min(g.saved ?? t, t);
+    if (r.event_type === 'analysis_failed') g.failed = true;
+    grouped.set(r.attempt_id, g);
+  }
+  let attempts = 0, saved = 0, failed = 0;
+  const durations: number[] = [];
+  for (const g of grouped.values()) {
+    if (g.started == null) continue;
+    attempts++;
+    if (g.saved != null && g.saved >= g.started) { saved++; durations.push(g.saved - g.started); }
+    else if (g.saved == null && g.failed) failed++;
+  }
+  durations.sort((a, b) => a - b);
+  const n = durations.length;
+  const medianMs = n === 0 ? null : n % 2 ? durations[(n - 1) / 2]! : (durations[n / 2 - 1]! + durations[n / 2]!) / 2;
+  return { attempts, saved, failed, successRate: attempts ? saved * 100 / attempts : 0, failureRate: attempts ? failed * 100 / attempts : 0, medianMs };
 }
 
 type ReportAction = 'advice_copied' | 'report_downloaded';
@@ -203,7 +229,7 @@ export async function recordReportAction(userId: string, reportId: string, actio
   throw new Error('Не удалось учесть действие с отчётом.');
 }
 
-export async function readReportEngagement(isExample: boolean) {
+export async function readReportEngagement(userId: string, isExample: boolean) {
   let reports = 0;
   let applied = 0;
   let downloaded = 0;
@@ -213,7 +239,7 @@ export async function readReportEngagement(isExample: boolean) {
   while (true) {
     let query = db.from('reports')
       .select('id,advice_copied:report->>advice_copied,report_downloaded:report->>report_downloaded')
-      .eq('is_example', isExample).order('id').limit(pageSize);
+      .eq('user_id', userId).eq('is_example', isExample).order('id').limit(pageSize);
     if (after) query = query.gt('id', after);
     const { data, error } = await query;
     if (error) return null;

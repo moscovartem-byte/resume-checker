@@ -14,11 +14,11 @@ export const analyzeResume = createServerFn({ method: 'POST' })
 export const getMetrics = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ isExample: z.boolean() }).parse(d))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const { readMetrics, readReportEngagement } = await import('./reports.server');
     const [analysis, engagement] = await Promise.all([
-      readMetrics(data.isExample),
-      readReportEngagement(data.isExample).catch(() => null),
+      readMetrics(context.userId, data.isExample),
+      readReportEngagement(context.userId, data.isExample).catch(() => null),
     ]);
     return analysis ? { ...analysis, engagement } : null;
   });
