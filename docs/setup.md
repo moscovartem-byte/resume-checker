@@ -2,12 +2,14 @@
 
 ## Lovable и Supabase
 
-1. В проекте Resume Checker проверьте подключение к внешнему Supabase `resume-checker`.
+1. Ветка `semyon-work` работает только с отдельным Supabase `resume-checker-test`. Не используйте её настройки в `main`.
 2. В Supabase откройте настройки Auth и включите **Anonymous sign-ins**. История связана с ID анонимной сессии. Очистка данных браузера может лишить доступа к ней.
 3. Для нового проекта Supabase используйте миграции из `supabase/migrations/`. Они создают таблицы отчётов и событий, правила доступа, функции сохранения и метрик.
 4. В Lovable откройте **Settings → Secrets** и добавьте ключ **`POLZA_API_KEY`** из [кабинета Polza.ai](https://polza.ai/dashboard/api-keys). Храните значение только в серверных секретах.
 
-При локальном запуске используйте `POLZA_API_KEY`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` и `SUPABASE_SERVICE_ROLE_KEY` как переменные окружения. Используйте URL и ключи связанного проекта `resume-checker`: клиентская конфигурация в этой версии указывает на него. Привилегированный ключ Supabase и ключ Polza.ai предназначены только для сервера.
+Для клиента до сборки задайте `VITE_SUPABASE_URL` и `VITE_SUPABASE_PUBLISHABLE_KEY`. Для сервера задайте `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY` и, для анализа, `POLZA_API_KEY`. Оба URL должны указывать на `https://earqlvkjbnybsrvclsfj.supabase.co`; для публичных переменных берите один и тот же publishable key тестового проекта. Без нужного URL сервер откажет в запросе, а клиент не подключится к рабочей базе.
+
+Локально положите значения в игнорируемый `.env.local`; для отдельного тестового размещения задайте их в настройках окружения. В переменные `VITE_*` нельзя помещать серверные ключи. Ключи и рабочие данные не копируйте в Git.
 
 ## Как проходит проверка
 

@@ -2,6 +2,7 @@ import "./lib/error-capture";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
+import { isTestSupabaseUrl } from "./integrations/supabase/test-project-config";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -49,6 +50,10 @@ function isH3SwallowedErrorBody(body: string): boolean {
 // twice and renders garbled.
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
+    // Reject a misconfigured deployment before any handler can reach Supabase.
+    if (!isTestSupabaseUrl(process.env["SUPABASE_URL"])) {
+      return new Response("This branch requires the resume-checker-test Supabase project.", { status: 503 });
+    }
     try {
       if (new URL(request.url).pathname === '/api/telegram/webhook') {
         const { telegramWebhook } = await import('./lib/telegram.server');

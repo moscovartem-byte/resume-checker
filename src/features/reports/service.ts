@@ -1,4 +1,4 @@
-import { supabase } from '@/integrations/supabase/client';
+import { getSupabase } from '@/integrations/supabase/test-client';
 import { analyzeResume, getMetrics } from '@/lib/reports.functions';
 import { flushDownloadMetrics } from './download-metrics';
 import { reportSchema, type StoredReport } from './model';
@@ -7,11 +7,12 @@ export class AnalysisError extends Error {}
 
 // Anonymous session: reports belong to this browser's account and are isolated by row-level security.
 export async function ensureSession(): Promise<void> {
+  const supabase = getSupabase();
   const { data } = await supabase.auth.getSession();
   if (data.session) return;
   const { error } = await supabase.auth.signInAnonymously();
   if (error) throw new AnalysisError(error.code === 'anonymous_provider_disabled'
-    ? 'Анонимный вход отключён в resume-checker: включите Anonymous sign-ins в настройках авторизации.'
+    ? 'Анонимный вход отключён в resume-checker-test: включите Anonymous sign-ins в настройках авторизации.'
     : 'Не удалось создать сессию. Повторите попытку.');
 }
 
@@ -23,6 +24,7 @@ export async function analyze(input: { resume: string; vacancy: string; isExampl
 }
 
 export async function listReports(): Promise<StoredReport[]> {
+  const supabase = getSupabase();
   const { data: session } = await supabase.auth.getSession();
   if (!session.session) return [];
   const { data, error } = await (supabase as unknown as { from: (t: string) => any }).from('reports')
