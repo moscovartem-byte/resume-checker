@@ -1,5 +1,6 @@
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import { isTelegramExportEnabled } from './telegram-rollout.server';
+import { sendViaTelegramRelay } from './telegram-relay.server';
 
 // Table is created through Lovable from the reviewed draft, not client-accessible.
 const db = supabaseAdmin as unknown as { from: (table: string) => any };
@@ -7,14 +8,14 @@ const table = () => db.from('telegram_exports');
 const hash = async (value: string) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))), b => b.toString(16).padStart(2, '0')).join('');
 const now = () => new Date().toISOString();
 function botToken() {
-  const token = process.env['TELEGRAM_BOT_TOKEN'];
+  const token = process.env['TELEGRAM_BOT_TOKEN']?.trim();
   if (!token) throw new Error('Telegram пока не настроен.');
   return token;
 }
 
 type PrepareFailure =
   | 'disabled' | 'configuration' | 'report-query' | 'report-unavailable'
-  | 'invalid-pdf' | 'export-query' | 'telegram-request' | 'telegram-response'
+  | 'invalid-pdf' | 'export-query'
   | 'export-save';
 
 function rejectPreparation(step: PrepareFailure, message: string): never {
@@ -31,25 +32,10 @@ async function prepareStep<T>(step: PrepareFailure, message: string, run: () => 
   }
 }
 
-async function botUsername(token: string): Promise<string> {
-  const configured = process.env['TELEGRAM_BOT_USERNAME'];
-  if (configured && /^[A-Za-z0-9_]+$/.test(configured)) return configured;
-  const response = await prepareStep('telegram-request', 'Telegram временно недоступен.', () =>
-    fetch('https://api.telegram.org/bot' + token + '/getMe', {
-      redirect: 'error', signal: AbortSignal.timeout(8000),
-    }));
-  const bot = await prepareStep('telegram-response', 'Telegram пока не настроен.', () =>
-    response.json()) as { ok?: boolean; result?: { username?: string } } | null;
-  const username = bot?.result?.username;
-  if (!response.ok || !bot?.ok || typeof username !== 'string' || !/^[A-Za-z0-9_]+$/.test(username)) {
-    return rejectPreparation('telegram-response', 'Telegram пока не настроен.');
-  }
-  return username;
-}
-
 export async function prepareTelegram(userId: string, reportId: string, pdf: string) {
   if (!isTelegramExportEnabled()) return rejectPreparation('disabled', 'Экспорт в Telegram выключен.');
-  const token = await prepareStep('configuration', 'Telegram пока не настроен.', botToken);
+  const username = process.env['TELEGRAM_BOT_USERNAME'];
+  if (!username || !/^[A-Za-z0-9_]{5,32}$/.test(username)) return rejectPreparation('configuration', 'Telegram пока не настроен.');
   const owned = await prepareStep('report-query', 'Отчёт недоступен.', () =>
     db.from('reports').select('id').eq('id', reportId).eq('user_id', userId).maybeSingle());
   if (owned.error) return rejectPreparation('report-query', 'Отчёт недоступен.');
@@ -64,7 +50,6 @@ export async function prepareTelegram(userId: string, reportId: string, pdf: str
   if (existing.error) return rejectPreparation('export-query', 'Не удалось подготовить отправку.');
   if (existing.data?.state === 'sent') return { state: 'sent' as const };
   if (['sending','unknown'].includes(existing.data?.state)) return { state: 'unknown' as const };
-  const username = await botUsername(token);
   const saveError = 'Не удалось подготовить отправку. Повторите попытку.';
   const result = await prepareStep('export-save', saveError, () => existing.data
     ? table().update(patch).eq('report_id', reportId).eq('user_id', userId).eq('token_hash', existing.data.token_hash).in('state', ['pending','failed']).select('report_id').maybeSingle()
@@ -84,13 +69,8 @@ export async function telegramWebhook(request: Request): Promise<Response> {
   const code = /^\/start ([a-f0-9]{64})$/.exec(msg?.text ?? '')?.[1];
   if (!msg?.chat || msg.chat.type !== 'private' || !Number.isSafeInteger(msg.chat.id)) return new Response('OK');
   const chat = String(msg.chat.id);
-  const api = async (method: string, body: FormData) => {
-    const response = await fetch('https://api.telegram.org/bot' + token + '/' + method, { method: 'POST', body, signal: AbortSignal.timeout(20000), redirect: 'error' });
-    return await response.json() as { ok: boolean; result?: { message_id: number }; error_code?: number };
-  };
   const reply = async (text: string) => {
-    const form = new FormData(); form.set('chat_id', chat); form.set('text', text);
-    await api('sendMessage', form).catch(() => undefined);
+    await sendViaTelegramRelay({ method: 'sendMessage', chat, message: text });
     return new Response('OK');
   };
   if (!code) return (msg.text === '/start' || msg.text === '/help')
@@ -115,11 +95,7 @@ export async function telegramWebhook(request: Request): Promise<Response> {
     if (result.error) throw new Error('delivery status unavailable');
   };
   try {
-    const form = new FormData();
-    form.set('chat_id', chat);
-    const bytes = Uint8Array.from(atob(claim.data.pdf_base64), c => c.charCodeAt(0));
-    form.set('document', new Blob([bytes], { type: 'application/pdf' }), 'resume-checker-report.pdf');
-    const result = await api('sendDocument', form);
+    const result = await sendViaTelegramRelay({ method: 'sendDocument', chat, pdf: claim.data.pdf_base64 });
     if (!result.ok || !result.result?.message_id) {
       if (result.error_code && result.error_code >= 400 && result.error_code < 500) {
         await finish({ state: 'failed', error_code: 'telegram_' + result.error_code });

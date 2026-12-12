@@ -13,10 +13,11 @@ const webhook = (chat = 42, secret = 'test-secret') => telegramWebhook(new Reque
 
 describe('Telegram export', () => {
   let row: Record<string, unknown>;
-  let documents: FormData[];
+  let documents: Array<{ pdf: string }>;
   let outcome: 'success' | 'reject' | 'timeout';
   beforeEach(() => {
-    vi.stubEnv('SUPABASE_URL', 'https://db.example.test');
+    vi.stubEnv('SUPABASE_URL', 'https://exampletestexamplett.supabase.co');
+    vi.stubEnv('TELEGRAM_RELAY_SECRET', 'f'.repeat(64));
     vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'sb_secret_test');
     vi.stubEnv('TELEGRAM_BOT_TOKEN', 'test-token');
     vi.stubEnv('TELEGRAM_EXPORT_ENABLED', 'true');
@@ -27,9 +28,12 @@ describe('Telegram export', () => {
     outcome = 'success';
     vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
       const url = new URL(input instanceof Request ? input.url : input);
-      if (url.pathname.endsWith('/sendMessage')) return Response.json({ ok: true });
-      if (url.pathname.endsWith('/sendDocument')) {
-        documents.push(init!.body as FormData);
+      if (url.pathname === '/functions/v1/telegram-relay') {
+        expect(new Headers(init?.headers).get('X-Telegram-Relay-Secret')).toBe('f'.repeat(64));
+        const payload = JSON.parse(String(init?.body));
+        if (payload.method === 'sendMessage') return Response.json({ ok: true, result: { message_id: 8 } });
+        expect(payload.method).toBe('sendDocument');
+        documents.push(payload);
         if (outcome === 'timeout') throw new TypeError('timeout');
         return Response.json(outcome === 'reject' ? { ok: false, error_code: 429 } : { ok: true, result: { message_id: 7 } });
       }
@@ -68,8 +72,8 @@ describe('Telegram export', () => {
     await expect(prepareTelegram('another-user', 'report', pdf)).rejects.toThrow('Отчёт недоступен');
     expect(fetch).toHaveBeenCalledTimes(1);
   });
-  function mockPreparation(failure?: 'table' | 'network' | 'invalid-response' | 'save') {
-    vi.stubEnv('TELEGRAM_BOT_USERNAME', undefined);
+  function mockPreparation(failure?: 'table' | 'save') {
+    vi.stubEnv('TELEGRAM_BOT_USERNAME', 'test_example_bot');
     const sensitiveUpstreamDetails = 'private-upstream-body-not-for-logs';
     let saved: Record<string, unknown> | undefined;
     vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
@@ -78,11 +82,6 @@ describe('Telegram export', () => {
         expect(url.searchParams.get('id')).toBe('eq.report');
         expect(url.searchParams.get('user_id')).toBe('eq.user');
         return Response.json([{ id: 'report' }]);
-      }
-      if (url.hostname === 'api.telegram.org' && url.pathname.endsWith('/getMe')) {
-        if (failure === 'network') throw new TypeError(sensitiveUpstreamDetails);
-        if (failure === 'invalid-response') return new Response(sensitiveUpstreamDetails, { status: 502 });
-        return Response.json({ ok: true, result: { username: 'test_example_bot' } });
       }
       if (url.pathname !== '/rest/v1/telegram_exports') throw new Error('unexpected request');
       if (init?.method !== 'POST') {
@@ -112,8 +111,6 @@ describe('Telegram export', () => {
 
   it.each([
     ['table', 'export-query'],
-    ['network', 'telegram-request'],
-    ['invalid-response', 'telegram-response'],
     ['save', 'export-save'],
   ] as const)('logs only a safe step for %s failures', async (failure, step) => {
     mockPreparation(failure);
@@ -126,7 +123,7 @@ describe('Telegram export', () => {
     await Promise.all([webhook(), webhook()]);
     await webhook();
     expect(documents).toHaveLength(1);
-    expect(await (documents[0]!.get('document') as Blob).text()).toBe(atob(pdf));
+    expect(documents[0]!.pdf).toBe(pdf);
     expect(row).toMatchObject({ state: 'sent', chat_id: '42', message_id: 7, pdf_base64: null });
   });
   it('allows the same chat to retry a definite rejection', async () => {
