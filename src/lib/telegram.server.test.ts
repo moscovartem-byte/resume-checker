@@ -45,7 +45,7 @@ describe('Telegram export', () => {
       return Response.json(single ? row : match ? [row] : []);
     }));
   });
-  afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+  afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
   it('does not contact the database or Telegram when rollout is off, even with a token', async () => {
     vi.stubEnv('TELEGRAM_EXPORT_ENABLED', undefined);
@@ -68,6 +68,60 @@ describe('Telegram export', () => {
     await expect(prepareTelegram('another-user', 'report', pdf)).rejects.toThrow('Отчёт недоступен');
     expect(fetch).toHaveBeenCalledTimes(1);
   });
+  function mockPreparation(failure?: 'table' | 'network' | 'invalid-response' | 'save') {
+    vi.stubEnv('TELEGRAM_BOT_USERNAME', undefined);
+    const sensitiveUpstreamDetails = 'private-upstream-body-not-for-logs';
+    let saved: Record<string, unknown> | undefined;
+    vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = new URL(input instanceof Request ? input.url : input);
+      if (url.pathname === '/rest/v1/reports') {
+        expect(url.searchParams.get('id')).toBe('eq.report');
+        expect(url.searchParams.get('user_id')).toBe('eq.user');
+        return Response.json([{ id: 'report' }]);
+      }
+      if (url.hostname === 'api.telegram.org' && url.pathname.endsWith('/getMe')) {
+        if (failure === 'network') throw new TypeError(sensitiveUpstreamDetails);
+        if (failure === 'invalid-response') return new Response(sensitiveUpstreamDetails, { status: 502 });
+        return Response.json({ ok: true, result: { username: 'test_example_bot' } });
+      }
+      if (url.pathname !== '/rest/v1/telegram_exports') throw new Error('unexpected request');
+      if (init?.method !== 'POST') {
+        if (failure === 'table') return Response.json({ message: sensitiveUpstreamDetails }, { status: 500 });
+        return Response.json([]);
+      }
+      if (failure === 'save') return Response.json({ message: sensitiveUpstreamDetails }, { status: 500 });
+      saved = JSON.parse(String(init.body));
+      return Response.json({ report_id: 'report' }, { status: 201 });
+    }));
+    return () => saved;
+  }
+
+  it('creates a personal deep link and stores only the one-time code hash', async () => {
+    const saved = mockPreparation();
+    const result = await prepareTelegram('user', 'report', pdf);
+    expect(result.state).toBe('pending');
+    if (result.state !== 'pending') throw new Error('expected a one-time link');
+    expect(result.url).toMatch(/^https:\/\/t\.me\/test_example_bot\?start=[a-f0-9]{64}$/);
+    const oneTimeCode = new URL(result.url).searchParams.get('start')!;
+    expect(saved()).toMatchObject({
+      report_id: 'report', user_id: 'user', state: 'pending', pdf_base64: pdf,
+      token_hash: createHash('sha256').update(oneTimeCode).digest('hex'),
+    });
+    expect(JSON.stringify(saved())).not.toContain(oneTimeCode);
+  });
+
+  it.each([
+    ['table', 'export-query'],
+    ['network', 'telegram-request'],
+    ['invalid-response', 'telegram-response'],
+    ['save', 'export-save'],
+  ] as const)('logs only a safe step for %s failures', async (failure, step) => {
+    mockPreparation(failure);
+    const log = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await expect(prepareTelegram('user', 'report', pdf)).rejects.toThrow();
+    expect(log.mock.calls).toEqual([['[telegram.prepare]', step]]);
+  });
+
   it('delivers one PDF on concurrent and repeated updates', async () => {
     await Promise.all([webhook(), webhook()]);
     await webhook();

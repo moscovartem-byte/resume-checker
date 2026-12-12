@@ -12,35 +12,64 @@ function botToken() {
   return token;
 }
 
+type PrepareFailure =
+  | 'disabled' | 'configuration' | 'report-query' | 'report-unavailable'
+  | 'invalid-pdf' | 'export-query' | 'telegram-request' | 'telegram-response'
+  | 'export-save';
+
+function rejectPreparation(step: PrepareFailure, message: string): never {
+  // Do not log request data, upstream error messages, credentials, or identifiers.
+  console.warn('[telegram.prepare]', step);
+  throw new Error(message);
+}
+
+async function prepareStep<T>(step: PrepareFailure, message: string, run: () => T | PromiseLike<T>): Promise<T> {
+  try {
+    return await run();
+  } catch {
+    return rejectPreparation(step, message);
+  }
+}
+
 async function botUsername(token: string): Promise<string> {
   const configured = process.env['TELEGRAM_BOT_USERNAME'];
   if (configured && /^[A-Za-z0-9_]+$/.test(configured)) return configured;
-  const response = await fetch('https://api.telegram.org/bot' + token + '/getMe', {
-    redirect: 'error', signal: AbortSignal.timeout(8000),
-  }).catch(() => { throw new Error('Telegram временно недоступен.'); });
-  const bot = await response.json() as { ok?: boolean; result?: { username?: string } };
-  const username = bot.result?.username;
-  if (!response.ok || !bot.ok || !username || !/^[A-Za-z0-9_]+$/.test(username)) throw new Error('Telegram пока не настроен.');
+  const response = await prepareStep('telegram-request', 'Telegram временно недоступен.', () =>
+    fetch('https://api.telegram.org/bot' + token + '/getMe', {
+      redirect: 'error', signal: AbortSignal.timeout(8000),
+    }));
+  const bot = await prepareStep('telegram-response', 'Telegram пока не настроен.', () =>
+    response.json()) as { ok?: boolean; result?: { username?: string } } | null;
+  const username = bot?.result?.username;
+  if (!response.ok || !bot?.ok || typeof username !== 'string' || !/^[A-Za-z0-9_]+$/.test(username)) {
+    return rejectPreparation('telegram-response', 'Telegram пока не настроен.');
+  }
   return username;
 }
 
 export async function prepareTelegram(userId: string, reportId: string, pdf: string) {
-  if (!isTelegramExportEnabled()) throw new Error('Экспорт в Telegram выключен.');
-  const token = botToken();
-  const owned = await db.from('reports').select('id').eq('id', reportId).eq('user_id', userId).maybeSingle();
-  if (owned.error || !owned.data) throw new Error('Отчёт недоступен.');
-  if (!pdf.startsWith('JVBERi0') || pdf.length > 4000000) throw new Error('Некорректный PDF или слишком большой файл.');
+  if (!isTelegramExportEnabled()) return rejectPreparation('disabled', 'Экспорт в Telegram выключен.');
+  const token = await prepareStep('configuration', 'Telegram пока не настроен.', botToken);
+  const owned = await prepareStep('report-query', 'Отчёт недоступен.', () =>
+    db.from('reports').select('id').eq('id', reportId).eq('user_id', userId).maybeSingle());
+  if (owned.error) return rejectPreparation('report-query', 'Отчёт недоступен.');
+  if (!owned.data) return rejectPreparation('report-unavailable', 'Отчёт недоступен.');
+  if (!pdf.startsWith('JVBERi0') || pdf.length > 4000000) {
+    return rejectPreparation('invalid-pdf', 'Некорректный PDF или слишком большой файл.');
+  }
   const code = crypto.randomUUID().replaceAll('-', '') + crypto.randomUUID().replaceAll('-', '');
   const patch = { token_hash: await hash(code), expires_at: new Date(Date.now() + 600000).toISOString(), pdf_base64: pdf, state: 'pending', error_code: null, updated_at: now() };
-  const existing = await table().select('state,token_hash').eq('report_id', reportId).maybeSingle();
-  if (existing.error) throw new Error('Не удалось подготовить отправку.');
+  const existing = await prepareStep('export-query', 'Не удалось подготовить отправку.', () =>
+    table().select('state,token_hash').eq('report_id', reportId).maybeSingle());
+  if (existing.error) return rejectPreparation('export-query', 'Не удалось подготовить отправку.');
   if (existing.data?.state === 'sent') return { state: 'sent' as const };
   if (['sending','unknown'].includes(existing.data?.state)) return { state: 'unknown' as const };
   const username = await botUsername(token);
-  const result = existing.data
-    ? await table().update(patch).eq('report_id', reportId).eq('user_id', userId).eq('token_hash', existing.data.token_hash).in('state', ['pending','failed']).select('report_id').maybeSingle()
-    : await table().insert({ ...patch, user_id: userId, report_id: reportId }).select('report_id').single();
-  if (result.error || !result.data) throw new Error('Не удалось подготовить отправку. Повторите попытку.');
+  const saveError = 'Не удалось подготовить отправку. Повторите попытку.';
+  const result = await prepareStep('export-save', saveError, () => existing.data
+    ? table().update(patch).eq('report_id', reportId).eq('user_id', userId).eq('token_hash', existing.data.token_hash).in('state', ['pending','failed']).select('report_id').maybeSingle()
+    : table().insert({ ...patch, user_id: userId, report_id: reportId }).select('report_id').single());
+  if (result.error || !result.data) return rejectPreparation('export-save', saveError);
   return { state: 'pending' as const, url: 'https://t.me/' + username + '?start=' + code };
 }
 
