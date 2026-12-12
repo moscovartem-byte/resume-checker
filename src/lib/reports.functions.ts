@@ -33,3 +33,14 @@ export const trackReportAction = createServerFn({ method: 'POST' })
     const { recordReportAction } = await import('./reports.server');
     return recordReportAction(context.userId, data.reportId, data.action);
   });
+
+export const prepareTelegramExport = createServerFn({ method: 'POST' })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => z.object({
+    reportId: z.uuid(),
+    pdf: z.string().min(8).max(4000000).regex(/^[A-Za-z0-9+/]+={0,2}$/),
+  }).parse(data))
+  .handler(async ({ data, context }) => {
+    const { prepareTelegram } = await import('./telegram.server');
+    return prepareTelegram(context.userId, data.reportId, data.pdf);
+  });
