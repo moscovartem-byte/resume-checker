@@ -3,6 +3,7 @@ import { ArrowUpRight, Check, ChevronDown, Copy, Download, Quote } from 'lucide-
 import { trackReportAction } from '@/lib/reports.functions';
 import { downloadReport, formatReportText, shareReportText } from './export';
 import { recordDownloadStart } from './download-metrics';
+import { TelegramExport } from './telegram-export';
 import { Button } from '@/components/ui/button';
 import { getPriorityFixes, statuses, type Requirement, type RequirementStatus, type StoredReport } from './model';
 
@@ -155,6 +156,7 @@ export function ReportView({ report }: { report: StoredReport }) {
       />)}
     </div>
     <div className="report-actions report-export-actions">
+      <TelegramExport key={report.id} report={report} />
       <div className="w-full space-y-2 md:hidden">
         <Button type="button" variant="outline" disabled={savingText} onClick={() => saveReportText()}>
           <Download size={16} aria-hidden="true" /> Сохранить текст отчёта
