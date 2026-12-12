@@ -19,6 +19,7 @@ describe('Telegram export', () => {
     vi.stubEnv('SUPABASE_URL', 'https://db.example.test');
     vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'sb_secret_test');
     vi.stubEnv('TELEGRAM_BOT_TOKEN', 'test-token');
+    vi.stubEnv('TELEGRAM_EXPORT_ENABLED', 'true');
     vi.stubEnv('TELEGRAM_BOT_USERNAME', 'example_bot');
     vi.stubEnv('TELEGRAM_WEBHOOK_SECRET', 'test-secret');
     row = { token_hash: digest, state: 'pending', chat_id: null, pdf_base64: pdf, expires_at: new Date(Date.now() + 600000).toISOString() };
@@ -45,6 +46,19 @@ describe('Telegram export', () => {
     }));
   });
   afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+
+  it('does not contact the database or Telegram when rollout is off, even with a token', async () => {
+    vi.stubEnv('TELEGRAM_EXPORT_ENABLED', undefined);
+    await expect(prepareTelegram('user', 'report', pdf)).rejects.toThrow('выключен');
+    expect((await webhook()).status).toBe(404);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('stays unavailable when enabled but no bot token is configured', async () => {
+    vi.stubEnv('TELEGRAM_BOT_TOKEN', undefined);
+    expect((await webhook()).status).toBe(404);
+    expect(fetch).not.toHaveBeenCalled();
+  });
 
   it('only accepts authenticated Telegram updates', async () => {
     expect((await webhook(42, 'incorrect')).status).toBe(403);

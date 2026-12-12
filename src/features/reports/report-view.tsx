@@ -176,6 +176,9 @@ export function ReportView({ report }: { report: StoredReport }) {
         </>}
       </div>
       <div className="hidden flex-wrap items-center gap-2 md:flex">
+        <Button type="button" variant="outline" onClick={() => exportReport('txt')}>
+          <Download size={16} aria-hidden="true" /> Скачать TXT
+        </Button>
         <Button type="button" variant="outline" onClick={() => exportReport('pdf')}>
           <Download size={16} aria-hidden="true" /> Скачать PDF
         </Button>

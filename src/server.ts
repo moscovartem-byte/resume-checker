@@ -50,7 +50,12 @@ function isH3SwallowedErrorBody(body: string): boolean {
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
-      if (new URL(request.url).pathname === '/api/telegram/webhook') {
+      const pathname = new URL(request.url).pathname;
+      if (pathname === '/api/telegram/status') {
+        const { telegramExportStatus } = await import('./lib/telegram-rollout.server');
+        return telegramExportStatus(request);
+      }
+      if (pathname === '/api/telegram/webhook') {
         const { telegramWebhook } = await import('./lib/telegram.server');
         return await telegramWebhook(request);
       }

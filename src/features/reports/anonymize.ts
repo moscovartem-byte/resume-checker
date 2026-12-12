@@ -33,7 +33,7 @@ const personalData = [
   /(?<![\p{L}\d])(?:\+7|8)[ \t.-]*(?:\(\d{3}\)|\d{3})[ \t.-]*\d{3}[ \t.-]*\d{2}[ \t.-]*\d{2}(?!\d)/gu,
   /^[ \t]*(?:телефон|тел\.?|мобильный|phone|mobile|telegram|whatsapp)[ \t]*:[ \t]*[^\r\n]+/gimu,
   /(?:https?:\/\/)?(?:t\.me|wa\.me|(?:www\.)?linkedin\.com\/in|vk\.com)\/[^\s<>,;]+/giu,
-  /(?<![\p{L}\d@])@[a-z\d_]{5,32}\b/giu,
+  /(?<![\p{L}\d@])@[a-z\d_]{5,32}\b/gi,
 ];
 
 const emptyContactLabel = /^[ \t]*(?:e-?mail|почта|электронная почта|телефон|тел\.?|мобильный|phone|telegram|whatsapp)[ \t]*:?[ \t]*$/iu;

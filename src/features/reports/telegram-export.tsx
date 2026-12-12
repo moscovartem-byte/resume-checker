@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Send } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { prepareTelegramExport } from '@/lib/reports.functions';
@@ -16,6 +17,22 @@ function readPdf(blob: Blob): Promise<string> {
 }
 
 export function TelegramExport({ report }: { report: StoredReport }) {
+  const availability = useQuery({
+    queryKey: ['telegram-export-availability'],
+    queryFn: async ({ signal }) => {
+      const response = await fetch('/api/telegram/status', { signal, cache: 'no-store' });
+      if (!response.ok) return false;
+      const result = await response.json() as { enabled?: unknown };
+      return result.enabled === true;
+    },
+    staleTime: 30_000,
+    retry: false,
+  });
+  if (!availability.isSuccess || availability.data !== true) return null;
+  return <TelegramExportAction report={report} />;
+}
+
+function TelegramExportAction({ report }: { report: StoredReport }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [link, setLink] = useState('');

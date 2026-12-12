@@ -1,4 +1,5 @@
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
+import { isTelegramExportEnabled } from './telegram-rollout.server';
 
 // Table is created through Lovable from the reviewed draft, not client-accessible.
 const db = supabaseAdmin as unknown as { from: (table: string) => any };
@@ -24,6 +25,7 @@ async function botUsername(token: string): Promise<string> {
 }
 
 export async function prepareTelegram(userId: string, reportId: string, pdf: string) {
+  if (!isTelegramExportEnabled()) throw new Error('Экспорт в Telegram выключен.');
   const token = botToken();
   const owned = await db.from('reports').select('id').eq('id', reportId).eq('user_id', userId).maybeSingle();
   if (owned.error || !owned.data) throw new Error('Отчёт недоступен.');
@@ -43,6 +45,7 @@ export async function prepareTelegram(userId: string, reportId: string, pdf: str
 }
 
 export async function telegramWebhook(request: Request): Promise<Response> {
+  if (!isTelegramExportEnabled()) return new Response('Not found', { status: 404 });
   if (request.method !== 'POST') return new Response('Method not allowed', { status: 405, headers: { Allow: 'POST' } });
   const token = botToken();
   const secret = process.env['TELEGRAM_WEBHOOK_SECRET'] || await hash('resume-checker:webhook:' + token);

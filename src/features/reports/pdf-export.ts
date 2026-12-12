@@ -21,9 +21,7 @@ export function createReportPdf(text: string): Blob {
   }
 
   function savePage() {
-    const encoded = canvas.toDataURL('image/jpeg', 0.92).split(',')[1];
-    if (!encoded) throw new Error('Не удалось создать страницу PDF.');
-    const data = atob(encoded);
+    const data = atob(canvas.toDataURL('image/jpeg', 0.92).split(',')[1]);
     images.push(Uint8Array.from(data, char => char.charCodeAt(0)));
   }
 
