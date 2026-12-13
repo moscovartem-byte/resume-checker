@@ -42,13 +42,16 @@ function TelegramExportAction({ report }: { report: StoredReport }) {
     setBusy(true);
     setMessage('');
     setLink('');
+    let step: 'pdf' | 'request' = 'pdf';
     try {
       const blob = createReportPdf(formatReportText(report));
       if (blob.size > 3_000_000) {
         setMessage('PDF превышает 3 МБ. Используйте другой способ сохранения.');
         return;
       }
-      const result = await prepareTelegramExport({ data: { reportId: report.id, pdf: await readPdf(blob) } });
+      const pdf = await readPdf(blob);
+      step = 'request';
+      const result = await prepareTelegramExport({ data: { reportId: report.id, pdf } });
       if (result.state === 'pending') {
         setLink(result.url);
         setMessage('Откройте бота и нажмите «Старт», чтобы получить PDF.');
@@ -56,6 +59,7 @@ function TelegramExportAction({ report }: { report: StoredReport }) {
         setMessage(result.state === 'sent' ? 'PDF уже отправлен в Telegram.' : 'Отправка уже начата. Проверьте личный чат с ботом.');
       }
     } catch {
+      console.warn('[telegram.export]', step);
       setMessage('Не удалось подготовить отправку. Попробуйте ещё раз или сохраните отчёт другим способом.');
     } finally {
       setBusy(false);

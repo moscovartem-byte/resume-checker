@@ -20,8 +20,19 @@ describe('Telegram rollout status', () => {
   it('returns only the flag, not the token', async () => {
     vi.stubEnv('TELEGRAM_EXPORT_ENABLED', 'true');
     vi.stubEnv('TELEGRAM_BOT_TOKEN', 'fixture-token');
+    vi.stubEnv('TELEGRAM_BOT_USERNAME', 'fixture_bot');
+    vi.stubEnv('SUPABASE_URL', 'https://exampletestexamplett.supabase.co');
+    vi.stubEnv('TELEGRAM_RELAY_SECRET', 'f'.repeat(64));
     const result = telegramExportStatus(new Request(statusUrl));
     expect(await result.json()).toEqual({ enabled: true });
+  });
+
+  it('stays off when the relay is not configured', async () => {
+    vi.stubEnv('TELEGRAM_EXPORT_ENABLED', 'true');
+    vi.stubEnv('TELEGRAM_BOT_TOKEN', 'fixture-token');
+    vi.stubEnv('TELEGRAM_BOT_USERNAME', 'fixture_bot');
+    vi.stubEnv('TELEGRAM_RELAY_SECRET', undefined);
+    expect(await telegramExportStatus(new Request(statusUrl)).json()).toEqual({ enabled: false });
   });
 
   it('does not accept mutations to the status endpoint', () => {
