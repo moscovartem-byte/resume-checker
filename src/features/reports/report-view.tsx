@@ -1,8 +1,6 @@
 import { useId, useState } from 'react';
-import { ArrowUpRight, Check, ChevronDown, Copy, Download, Quote } from 'lucide-react';
+import { ArrowUpRight, Check, ChevronDown, Copy, Quote } from 'lucide-react';
 import { trackReportAction } from '@/lib/reports.functions';
-import { downloadReport, formatReportText, shareReportText } from './export';
-import { recordDownloadStart } from './download-metrics';
 import { PdfExport } from './pdf-export-action';
 import { TelegramExport } from './telegram-export';
 import { Button } from '@/components/ui/button';
@@ -59,10 +57,6 @@ function RequirementCard({ item, filtered }: { item: Requirement; filtered: bool
 export function ReportView({ report }: { report: StoredReport }) {
   const [filter, setFilter] = useState<RequirementStatus | null>(null);
   const [copyFeedback, setCopyFeedback] = useState('');
-  const [exportError, setExportError] = useState('');
-  const [mobileExportFeedback, setMobileExportFeedback] = useState('');
-  const [manualExportText, setManualExportText] = useState('');
-  const [savingText, setSavingText] = useState(false);
   const headingId = useId();
   const fixes = getPriorityFixes(report.requirements);
   const counts = statuses.map(status => report.requirements.filter(item => item.status === status).length);
@@ -79,39 +73,6 @@ export function ReportView({ report }: { report: StoredReport }) {
       return;
     }
     void trackReportAction({ data: { reportId: report.id, action: 'advice_copied' } }).catch(() => {});
-  }
-
-  async function saveReportText(copyOnly = false) {
-    const text = formatReportText(report);
-    setSavingText(true);
-    setMobileExportFeedback('');
-    setManualExportText('');
-    try {
-      const shared = copyOnly ? 'unavailable' : await shareReportText(text);
-      if (shared === 'cancelled') return;
-      if (shared === 'shared') {
-        setMobileExportFeedback('Текстовый файл передан через меню «Поделиться».');
-      } else {
-        await navigator.clipboard.writeText(text);
-        setMobileExportFeedback('Полный текст отчёта скопирован. Вставьте его в заметки или сообщение.');
-      }
-      recordDownloadStart(report.id);
-    } catch {
-      setManualExportText(text);
-      setMobileExportFeedback('Выделите и скопируйте текст отчёта вручную.');
-    } finally {
-      setSavingText(false);
-    }
-  }
-
-  async function exportTextReport() {
-    try {
-      await downloadReport(report, 'txt', () => recordDownloadStart(report.id));
-      setExportError('');
-    } catch {
-      setExportError('Не удалось скачать отчёт. Попробуйте ещё раз.');
-      return;
-    }
   }
 
   return <section className="report-section" aria-labelledby={headingId}>
@@ -158,32 +119,9 @@ export function ReportView({ report }: { report: StoredReport }) {
     </div>
     <div className="report-actions report-export-actions">
       <TelegramExport key={report.id} report={report} />
-      <div className="w-full space-y-2 md:hidden">
-        <Button type="button" variant="outline" disabled={savingText} onClick={() => saveReportText()}>
-          <Download size={16} aria-hidden="true" /> Сохранить текст отчёта
-        </Button>
-        <p className="report-action-feedback" role="status">{mobileExportFeedback}</p>
-        {manualExportText && <>
-          <Button type="button" variant="outline" disabled={savingText} onClick={() => saveReportText(true)}>
-            <Copy size={16} aria-hidden="true" /> Скопировать текст отчёта
-          </Button>
-          <textarea
-            aria-label="Полный текст отчёта"
-            className="w-full rounded border border-input bg-background p-2 text-sm"
-            rows={6}
-            readOnly
-            value={manualExportText}
-          />
-        </>}
-      </div>
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" variant="outline" className="hidden md:inline-flex" onClick={exportTextReport}>
-          <Download size={16} aria-hidden="true" /> Скачать TXT
-        </Button>
         <PdfExport key={report.id} report={report} />
         <Button type="button" variant="outline" className="print-report hidden md:inline-flex" onClick={() => window.print()}>Печатать отчёт</Button>
-        <span className="report-action-feedback hidden md:inline">Печать доступна только в версии для компьютера</span>
-        {exportError && <span role="alert">{exportError}</span>}
       </div>
     </div>
   </section>;

@@ -31,9 +31,11 @@ function renderReport() {
 }
 
 function checkOrdinaryExports() {
-  for (const name of ['Сохранить текст отчёта', 'Скачать TXT', 'Скачать PDF', 'Печатать отчёт']) {
+  for (const name of ['Скачать PDF', 'Печатать отчёт']) {
     expect(screen.getByRole('button', { name })).toBeVisible();
   }
+  expect(screen.queryByRole('button', { name: 'Скачать TXT' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Сохранить текст отчёта' })).not.toBeInTheDocument();
 }
 
 describe('Report export rollout', () => {
