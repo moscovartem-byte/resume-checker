@@ -37,7 +37,7 @@ export function PdfExport({ report }: { report: StoredReport }) {
     try {
       if (pdf) {
         downloadMobilePdf(pdf, onStart);
-      } else if (window.matchMedia('(min-width: 48rem)').matches) {
+      } else if (window.matchMedia('(min-width: 48rem) and (pointer: fine)').matches) {
         await downloadReport(report, 'pdf', onStart);
       } else {
         const { createReportPdf } = await import('./pdf-export');
