@@ -31,7 +31,7 @@ function renderReport() {
 }
 
 function checkOrdinaryExports() {
-  for (const name of ['Скачать PDF', 'Печатать отчёт']) {
+  for (const name of ['Скачать PDF', 'Печать отчёта']) {
     expect(screen.getByRole('button', { name })).toBeVisible();
   }
   expect(screen.queryByRole('button', { name: 'Скачать TXT' })).not.toBeInTheDocument();

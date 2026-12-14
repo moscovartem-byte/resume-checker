@@ -121,7 +121,7 @@ export function ReportView({ report }: { report: StoredReport }) {
       <TelegramExport key={report.id} report={report} />
       <div className="flex flex-wrap items-center gap-2">
         <PdfExport key={report.id} report={report} />
-        <Button type="button" variant="outline" className="print-report hidden md:inline-flex" onClick={() => window.print()}>Печатать отчёт</Button>
+        <Button type="button" variant="outline" className="print-report hidden md:inline-flex" onClick={() => window.print()}>Печать отчёта</Button>
       </div>
     </div>
   </section>;
