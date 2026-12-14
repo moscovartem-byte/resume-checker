@@ -33,8 +33,7 @@ export async function shareReportText(text: string): Promise<'shared' | 'cancell
 }
 
 export function downloadReport(report: Report, format: 'txt' | 'pdf', onStart: () => void): void {
-  const text = formatReportText(report);
-  const file = format === 'pdf' ? createReportPdf(text) : new Blob([text], { type: 'text/plain;charset=utf-8' });
+  const file = format === 'pdf' ? createReportPdf(report) : new Blob([formatReportText(report)], { type: 'text/plain;charset=utf-8' });
   const url = URL.createObjectURL(file);
   // Some previews and mobile browsers can ignore the download attribute.
   // Keep any fallback navigation inside the hidden frame.

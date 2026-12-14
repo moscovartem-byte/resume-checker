@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Send } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { prepareTelegramExport } from '@/lib/reports.functions';
-import { formatReportText } from './export';
+import { recordTelegramClick } from './download-metrics';
 import type { StoredReport } from './model';
 import { createReportPdf } from './pdf-export';
 
@@ -38,13 +38,14 @@ function TelegramExportAction({ report }: { report: StoredReport }) {
   const [link, setLink] = useState('');
 
   async function prepare() {
+    if (!link) recordTelegramClick(report.id);
     if (!window.confirm('Передать PDF этого отчёта в личный чат с Telegram-ботом? Ссылка действует 10 минут. Храните её у себя.')) return;
     setBusy(true);
     setMessage('');
     setLink('');
     let step: 'pdf' | 'request' = 'pdf';
     try {
-      const blob = createReportPdf(formatReportText(report));
+      const blob = createReportPdf(report);
       if (blob.size > 3_000_000) {
         setMessage('PDF превышает 3 МБ. Используйте другой способ сохранения.');
         return;

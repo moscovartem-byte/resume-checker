@@ -403,5 +403,9 @@
 .report-export-actions { margin-top: 16px; }
 .engagement-metrics { margin-top: 26px; }
 .engagement-metrics h2 { font-size: 18px; font-weight: 700; }
-.engagement-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 12px; }
+.engagement-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 12px; }
+@media (max-width: 800px) {
+  .engagement-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .engagement-grid .metric:last-child { grid-column: 1 / -1; padding-left: 0; border-top: 1px solid var(--border); }
+}
 .engagement-grid .metric strong { font-size: clamp(20px, 4vw, 30px); }

@@ -207,10 +207,10 @@ export async function readMetrics(userId: string, isExample: boolean) {
   return { attempts, saved, failed, successRate: attempts ? saved * 100 / attempts : 0, failureRate: attempts ? failed * 100 / attempts : 0, medianMs };
 }
 
-type ReportAction = 'advice_copied' | 'report_downloaded';
+type ReportAction = 'advice_copied' | 'report_downloaded' | 'report_telegram_clicked';
 
 export async function recordReportAction(userId: string, reportId: string, action: ReportAction) {
-  const markers = ['advice_copied', 'report_downloaded'] as const;
+  const markers = ['advice_copied', 'report_downloaded', 'report_telegram_clicked'] as const;
   for (let attempt = 0; attempt < 3; attempt++) {
     const { data, error } = await db.from('reports').select('report')
       .eq('id', reportId).eq('user_id', userId).maybeSingle();
@@ -221,7 +221,7 @@ export async function recordReportAction(userId: string, reportId: string, actio
 
     let update = db.from('reports').update({ report: { ...report, [action]: true } })
       .eq('id', reportId).eq('user_id', userId);
-    // Guard both markers so copying advice and downloading at the same time preserve both actions.
+    // Guard all markers so concurrent actions cannot overwrite one another.
     for (const marker of markers) {
       const path = `report->>${marker}`;
       update = report[marker] == null ? update.is(path, null) : update.eq(path, String(report[marker]));
@@ -237,12 +237,13 @@ export async function readReportEngagement(userId: string, isExample: boolean) {
   let reports = 0;
   let applied = 0;
   let downloaded = 0;
+  let telegramClicked = 0;
   const pageSize = 500;
   let after: string | undefined;
 
   while (true) {
     let query = db.from('reports')
-      .select('id,advice_copied:report->>advice_copied,report_downloaded:report->>report_downloaded')
+      .select('id,advice_copied:report->>advice_copied,report_downloaded:report->>report_downloaded,telegram_clicked:report->>report_telegram_clicked')
       .eq('user_id', userId).eq('is_example', isExample).order('id').limit(pageSize);
     if (after) query = query.gt('id', after);
     const { data, error } = await query;
@@ -251,16 +252,18 @@ export async function readReportEngagement(userId: string, isExample: boolean) {
       id: string;
       advice_copied: string | null;
       report_downloaded: string | null;
+      telegram_clicked: string | null;
     }>;
     for (const row of rows) {
       reports++;
       if (row.advice_copied === 'true') applied++;
       if (row.report_downloaded === 'true') downloaded++;
+      if (row.telegram_clicked === 'true') telegramClicked++;
     }
     const last = rows.at(-1);
     if (!last) break;
     after = last.id;
   }
 
-  return { reports, applied, downloaded };
+  return { reports, applied, downloaded, telegramClicked };
 }
