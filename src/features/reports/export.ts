@@ -17,10 +17,14 @@ export function formatReportText(report: Report): string {
 }
 
 export async function shareReportText(text: string): Promise<'shared' | 'cancelled' | 'unavailable'> {
+  const file = new File([text], 'resume-checker-report.txt', { type: 'text/plain' });
+  return shareReportFile(file);
+}
+
+export async function shareReportFile(file: File): Promise<'shared' | 'cancelled' | 'unavailable'> {
   if (!navigator.share || !navigator.canShare) return 'unavailable';
 
   try {
-    const file = new File([text], 'resume-checker-report.txt', { type: 'text/plain' });
     const payload = { files: [file] };
     if (!navigator.canShare(payload)) return 'unavailable';
 

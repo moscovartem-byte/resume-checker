@@ -3,6 +3,7 @@ import { ArrowUpRight, Check, ChevronDown, Copy, Download, Quote } from 'lucide-
 import { trackReportAction } from '@/lib/reports.functions';
 import { downloadReport, formatReportText, shareReportText } from './export';
 import { recordDownloadStart } from './download-metrics';
+import { PdfExport } from './pdf-export-action';
 import { TelegramExport } from './telegram-export';
 import { Button } from '@/components/ui/button';
 import { getPriorityFixes, statuses, type Requirement, type RequirementStatus, type StoredReport } from './model';
@@ -103,9 +104,9 @@ export function ReportView({ report }: { report: StoredReport }) {
     }
   }
 
-  async function exportReport(format: 'txt' | 'pdf') {
+  async function exportTextReport() {
     try {
-      await downloadReport(report, format, () => recordDownloadStart(report.id));
+      await downloadReport(report, 'txt', () => recordDownloadStart(report.id));
       setExportError('');
     } catch {
       setExportError('Не удалось скачать отчёт. Попробуйте ещё раз.');
@@ -176,12 +177,10 @@ export function ReportView({ report }: { report: StoredReport }) {
         </>}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" variant="outline" className="hidden md:inline-flex" onClick={() => exportReport('txt')}>
+        <Button type="button" variant="outline" className="hidden md:inline-flex" onClick={exportTextReport}>
           <Download size={16} aria-hidden="true" /> Скачать TXT
         </Button>
-        <Button type="button" variant="outline" onClick={() => exportReport('pdf')}>
-          <Download size={16} aria-hidden="true" /> Скачать PDF
-        </Button>
+        <PdfExport key={report.id} report={report} />
         <Button type="button" variant="outline" className="print-report hidden md:inline-flex" onClick={() => window.print()}>Печатать отчёт</Button>
         <span className="report-action-feedback hidden md:inline">Печать доступна только в версии для компьютера</span>
         {exportError && <span role="alert">{exportError}</span>}
