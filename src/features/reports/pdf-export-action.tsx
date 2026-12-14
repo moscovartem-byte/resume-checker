@@ -1,67 +1,64 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { recordDownloadStart } from './download-metrics';
-import { downloadReport, shareReportFile } from './export';
+import { downloadReport } from './export';
 import type { StoredReport } from './model';
 
+// A native navigation lets the browser handle Content-Disposition as a download.
+function downloadMobilePdf(pdf: Blob, onStart: () => void) {
+  const form = document.createElement('form');
+  form.method = 'post';
+  form.action = '/api/reports/download-pdf';
+  form.enctype = 'multipart/form-data';
+  form.hidden = true;
+  form.addEventListener('formdata', (event) => {
+    event.formData.set('pdf', pdf, 'resume-checker-report.pdf');
+  }, { once: true });
+
+  document.body.append(form);
+  try {
+    onStart();
+    form.submit();
+  } finally {
+    window.setTimeout(() => form.remove(), 30_000);
+  }
+}
+
 export function PdfExport({ report }: { report: StoredReport }) {
-  const [file, setFile] = useState<File>();
+  const [pdf, setPdf] = useState<Blob>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  const [link, setLink] = useState('');
-  const [shareUnavailable, setShareUnavailable] = useState(false);
-  const canShare = file && !shareUnavailable && !!navigator.share
-    && navigator.canShare?.({ files: [file] });
-
-  useEffect(() => {
-    if (!file || canShare) return;
-    const url = URL.createObjectURL(file);
-    setLink(url);
-    return () => URL.revokeObjectURL(url);
-  }, [file, canShare]);
-
   async function savePdf() {
+    setError('');
     setBusy(true);
+    const onStart = () => recordDownloadStart(report.id);
     try {
-      if (file) {
-        const result = await shareReportFile(file);
-        if (result === 'shared') recordDownloadStart(report.id);
-        if (result === 'unavailable') setShareUnavailable(true);
-        return;
+      if (pdf) {
+        downloadMobilePdf(pdf, onStart);
+      } else if (window.matchMedia('(min-width: 48rem)').matches) {
+        await downloadReport(report, 'pdf', onStart);
+      } else {
+        const { createReportPdf } = await import('./pdf-export');
+        const rendered = await createReportPdf(report);
+        if (rendered.size > 3_000_000) {
+          setError('PDF слишком большой для скачивания на телефоне.');
+          return;
+        }
+        setPdf(rendered);
       }
-      setError('');
-      if (window.matchMedia('(min-width: 48rem)').matches) {
-        await downloadReport(report, 'pdf', () => recordDownloadStart(report.id));
-        return;
-      }
-      const { createReportPdf } = await import('./pdf-export');
-      const pdf = await createReportPdf(report);
-      setFile(new File([pdf], 'resume-checker-report.pdf', { type: 'application/pdf' }));
     } catch {
-      setError('Не удалось подготовить PDF. Попробуйте ещё раз.');
+      setError('Не удалось скачать PDF. Попробуйте ещё раз.');
     } finally {
       setBusy(false);
     }
   }
 
-  if (file && link && !canShare) {
-    return <Button asChild variant="outline">
-      <a href={link} download={file.name} target="_blank" rel="noopener"
-        onClick={() => recordDownloadStart(report.id)}>
-        <Download size={16} aria-hidden="true" /> Скачать файл PDF
-      </a>
-    </Button>;
-  }
-
-  const label = file && canShare
-    ? 'Сохранить или отправить PDF'
-    : busy || file ? 'Готовим PDF…' : 'Скачать PDF';
-
   return <>
-    <Button type="button" variant="outline" disabled={busy || (!!file && !canShare)} onClick={savePdf}>
-      <Download size={16} aria-hidden="true" /> {label}
+    <Button type="button" variant="outline" disabled={busy} onClick={savePdf}>
+      <Download size={16} aria-hidden="true" />
+      {busy ? 'Готовим PDF…' : pdf ? 'Скачать файл PDF' : 'Скачать PDF'}
     </Button>
     {error && <span role="alert">{error}</span>}
   </>;

@@ -51,6 +51,10 @@ export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
       const pathname = new URL(request.url).pathname;
+      if (pathname === '/api/reports/download-pdf') {
+        const { downloadReportPdf } = await import('./lib/pdf-download.server');
+        return await downloadReportPdf(request);
+      }
       if (pathname === '/api/telegram/status') {
         const { telegramExportStatus } = await import('./lib/telegram-rollout.server');
         return telegramExportStatus(request);
