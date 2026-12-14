@@ -2,13 +2,13 @@
 
 Приложение сопоставляет резюме с вакансией, показывает степень подтверждения каждого требования и приводит дословные цитаты из резюме. Попробовать проверку можно на встроенном учебном примере. Сохранённые отчёты доступны в разделе «Мои проверки».
 
-## Проект и отчёт
+## Проект и отчёт по ДЗ №2
 
 [Открыть проект Resume Checker](https://rezume-master-ru.lovable.app/)
 
-[Скачать отчёт о тестировании (DOCX)](https://github.com/moscovartem-byte/resume-checker/raw/refs/heads/main/%D0%9E%D1%82%D1%87%D0%B5%D1%82.docx)
+[Скачать отчёт по ДЗ №2 (DOCX)](https://github.com/moscovartem-byte/resume-checker/raw/refs/heads/main/%D0%9E%D1%82%D1%87%D0%B5%D1%82.docx)
 
-[Посмотреть отчёт о тестировании (Markdown)](docs/testing-report.md)
+[Посмотреть отчёт по ДЗ №2 (Markdown)](docs/testing-report.md)
 
 ## ДЗ №3 — интеграция с Telegram и проверка гипотез
 
