@@ -10,6 +10,12 @@
 
 [Посмотреть отчёт о тестировании (Markdown)](docs/testing-report.md)
 
+## ДЗ №3 — интеграция с Telegram и проверка гипотез
+
+- [Копия репозитория до интеграции](https://github.com/moscovartem-byte/resume-checker-copy-before-dz-3)
+- [Посмотреть отчёт по ДЗ №3 (Markdown)](docs/dz3-report.md)
+- [Скачать отчёт по ДЗ №3 (DOCX)](https://github.com/moscovartem-byte/resume-checker/raw/refs/heads/main/docs/Resume_Checker_DZ3_Report.docx)
+
 ## Использование
 
 - Вставьте до 20 000 символов отдельно в поля резюме и вакансии. Допустимые тексты передаются на анализ целиком.
