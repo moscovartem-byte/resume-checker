@@ -1,4 +1,3 @@
-import { createReportPdf } from './pdf-export';
 import type { Report } from './model';
 
 export function formatReportText(report: Report): string {
@@ -32,8 +31,8 @@ export async function shareReportText(text: string): Promise<'shared' | 'cancell
   }
 }
 
-export function downloadReport(report: Report, format: 'txt' | 'pdf', onStart: () => void): void {
-  const file = format === 'pdf' ? createReportPdf(report) : new Blob([formatReportText(report)], { type: 'text/plain;charset=utf-8' });
+export async function downloadReport(report: Report, format: 'txt' | 'pdf', onStart: () => void): Promise<void> {
+  const file = format === 'pdf' ? await (await import('./pdf-export')).createReportPdf(report) : new Blob([formatReportText(report)], { type: 'text/plain;charset=utf-8' });
   const url = URL.createObjectURL(file);
   // Some previews and mobile browsers can ignore the download attribute.
   // Keep any fallback navigation inside the hidden frame.

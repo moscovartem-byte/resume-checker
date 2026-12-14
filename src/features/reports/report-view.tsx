@@ -103,9 +103,9 @@ export function ReportView({ report }: { report: StoredReport }) {
     }
   }
 
-  function exportReport(format: 'txt' | 'pdf') {
+  async function exportReport(format: 'txt' | 'pdf') {
     try {
-      downloadReport(report, format, () => recordDownloadStart(report.id));
+      await downloadReport(report, format, () => recordDownloadStart(report.id));
       setExportError('');
     } catch {
       setExportError('Не удалось скачать отчёт. Попробуйте ещё раз.');

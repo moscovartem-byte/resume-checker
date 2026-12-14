@@ -5,7 +5,6 @@ import { Button } from '@/components/ui/button';
 import { prepareTelegramExport } from '@/lib/reports.functions';
 import { recordTelegramClick } from './download-metrics';
 import type { StoredReport } from './model';
-import { createReportPdf } from './pdf-export';
 
 function readPdf(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -45,7 +44,7 @@ function TelegramExportAction({ report }: { report: StoredReport }) {
     setLink('');
     let step: 'pdf' | 'request' = 'pdf';
     try {
-      const blob = createReportPdf(report);
+      const blob = await (await import('./pdf-export')).createReportPdf(report);
       if (blob.size > 3_000_000) {
         setMessage('PDF превышает 3 МБ. Используйте другой способ сохранения.');
         return;
