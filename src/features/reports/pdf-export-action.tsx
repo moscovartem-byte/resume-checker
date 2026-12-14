@@ -5,51 +5,33 @@ import { recordDownloadStart } from './download-metrics';
 import { downloadReport, shareReportFile } from './export';
 import type { StoredReport } from './model';
 
-function PreparedPdf({ file, reportId }: { file: File; reportId: string }) {
-  const [link, setLink] = useState('');
-  const [sharing, setSharing] = useState(false);
-  const [shareUnavailable, setShareUnavailable] = useState(false);
-  const canShare = !shareUnavailable && !!navigator.share && navigator.canShare?.({ files: [file] });
-
-  useEffect(() => {
-    const url = URL.createObjectURL(file);
-    setLink(url);
-    return () => URL.revokeObjectURL(url);
-  }, [file]);
-
-  async function saveFile() {
-    setSharing(true);
-    try {
-      const result = await shareReportFile(file);
-      if (result === 'shared') recordDownloadStart(reportId);
-      if (result === 'unavailable') setShareUnavailable(true);
-    } finally {
-      setSharing(false);
-    }
-  }
-
-  return <div className="flex flex-wrap items-center gap-2">
-    {canShare && <Button type="button" variant="outline" disabled={sharing} onClick={saveFile}>
-      Сохранить или отправить PDF
-    </Button>}
-    {link && <Button asChild variant="outline">
-      <a href={link} download={file.name} target="_blank" rel="noopener"
-        onClick={() => recordDownloadStart(reportId)}>
-        <Download size={16} aria-hidden="true" /> Скачать файл PDF
-      </a>
-    </Button>}
-  </div>;
-}
-
 export function PdfExport({ report }: { report: StoredReport }) {
   const [file, setFile] = useState<File>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  async function prepare() {
+  const [link, setLink] = useState('');
+  const [shareUnavailable, setShareUnavailable] = useState(false);
+  const canShare = file && !shareUnavailable && !!navigator.share
+    && navigator.canShare?.({ files: [file] });
+
+  useEffect(() => {
+    if (!file || canShare) return;
+    const url = URL.createObjectURL(file);
+    setLink(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file, canShare]);
+
+  async function savePdf() {
     setBusy(true);
-    setError('');
     try {
+      if (file) {
+        const result = await shareReportFile(file);
+        if (result === 'shared') recordDownloadStart(report.id);
+        if (result === 'unavailable') setShareUnavailable(true);
+        return;
+      }
+      setError('');
       if (window.matchMedia('(min-width: 48rem)').matches) {
         await downloadReport(report, 'pdf', () => recordDownloadStart(report.id));
         return;
@@ -64,11 +46,22 @@ export function PdfExport({ report }: { report: StoredReport }) {
     }
   }
 
-  if (file) return <PreparedPdf file={file} reportId={report.id} />;
+  if (file && link && !canShare) {
+    return <Button asChild variant="outline">
+      <a href={link} download={file.name} target="_blank" rel="noopener"
+        onClick={() => recordDownloadStart(report.id)}>
+        <Download size={16} aria-hidden="true" /> Скачать файл PDF
+      </a>
+    </Button>;
+  }
+
+  const label = file && canShare
+    ? 'Сохранить или отправить PDF'
+    : busy || file ? 'Готовим PDF…' : 'Скачать PDF';
 
   return <>
-    <Button type="button" variant="outline" disabled={busy} onClick={prepare}>
-      <Download size={16} aria-hidden="true" /> {busy ? 'Готовим PDF…' : 'Скачать PDF'}
+    <Button type="button" variant="outline" disabled={busy || (!!file && !canShare)} onClick={savePdf}>
+      <Download size={16} aria-hidden="true" /> {label}
     </Button>
     {error && <span role="alert">{error}</span>}
   </>;
