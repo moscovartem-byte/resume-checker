@@ -175,15 +175,15 @@ export function ReportView({ report }: { report: StoredReport }) {
           />
         </>}
       </div>
-      <div className="hidden flex-wrap items-center gap-2 md:flex">
-        <Button type="button" variant="outline" onClick={() => exportReport('txt')}>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="button" variant="outline" className="hidden md:inline-flex" onClick={() => exportReport('txt')}>
           <Download size={16} aria-hidden="true" /> Скачать TXT
         </Button>
         <Button type="button" variant="outline" onClick={() => exportReport('pdf')}>
           <Download size={16} aria-hidden="true" /> Скачать PDF
         </Button>
-        <Button type="button" variant="outline" className="print-report" onClick={() => window.print()}>Печатать отчёт</Button>
-        <span className="report-action-feedback">Печать доступна только в версии для компьютера</span>
+        <Button type="button" variant="outline" className="print-report hidden md:inline-flex" onClick={() => window.print()}>Печатать отчёт</Button>
+        <span className="report-action-feedback hidden md:inline">Печать доступна только в версии для компьютера</span>
         {exportError && <span role="alert">{exportError}</span>}
       </div>
     </div>
