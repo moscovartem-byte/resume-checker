@@ -1,16 +1,18 @@
 // Name headings may include Markdown, and the patronymic may precede the surname.
 const nameWord = '[А-ЯЁ][а-яё]+(?:-[А-ЯЁ][а-яё]+)*';
 const patronymic = '[А-ЯЁ][а-яё]*(?:ович|евич|ич|овна|евна|ична|инична|ьевна|ьич)';
+const fullNameWord = `(?:${nameWord}|${nameWord.toUpperCase()})`;
+const fullPatronymic = `(?:${patronymic}|${patronymic.toUpperCase()})`;
 const surname = '[А-ЯЁ][а-яё]*(?:ов|ев|ёв|ин|ын|ова|ева|ёва|ина|ына|ский|ская|цкий|цкая|енко|ко|ук|юк|чук|ян|дзе|швили)';
 const initials = '[А-ЯЁ]\\.[ \\t]*[А-ЯЁ]\\.';
 const nameHeading = new RegExp(
   '^[ \\t]*(?:#{1,6}[ \\t]+)?(?:\\*{1,2})?(?:' +
   [
-    nameWord + '[ \\t]+' + nameWord + '[ \\t]+' + patronymic,
-    nameWord + '[ \\t]+' + patronymic + '[ \\t]+' + nameWord,
-    nameWord + '[ \\t]+' + nameWord + '[ \\t]+' + nameWord + '[ \\t]+(?:оглы|кызы)',
-    nameWord + '[ \\t]+' + initials,
-    initials + '[ \\t]*' + nameWord,
+    fullNameWord + '[ \\t]+' + fullNameWord + '[ \\t]+' + fullPatronymic,
+    fullNameWord + '[ \\t]+' + fullPatronymic + '[ \\t]+' + fullNameWord,
+    fullNameWord + '[ \\t]+' + fullNameWord + '[ \\t]+' + fullNameWord + '[ \\t]+(?:оглы|кызы|ОГЛЫ|КЫЗЫ)',
+    fullNameWord + '[ \\t]+' + initials,
+    initials + '[ \\t]*' + fullNameWord,
   ].join('|') +
   ')(?:\\*{1,2})?(?=[ \\t]*(?:$|\\r|[|—–]|,))',
   'gmu',
