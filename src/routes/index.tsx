@@ -10,6 +10,58 @@ import { resumeExamples, type ResumeExample } from '@/features/reports/examples'
 import { analyze } from '@/features/reports/service';
 import { ReportView } from '@/features/reports/report-view';
 
+function ResizeGrip({ field }: { field: 'resume' | 'vacancy' }) {
+  const drag = useRef<{ id: number; y: number; height: number; moved: boolean } | null>(null);
+  const lastTap = useRef<number | null>(null);
+  const hint = 'Потяните для изменения высоты. Двойной щелчок или двойное касание вернёт исходную высоту.';
+  function editor(button: HTMLButtonElement) {
+    return button.parentElement!.querySelector('textarea')!;
+  }
+  return (
+    <button
+      type="button"
+      title={hint}
+      aria-label={field === 'resume' ? 'Сбросить высоту поля резюме' : 'Сбросить высоту поля вакансии'}
+      aria-controls={field}
+      className="absolute bottom-px right-px flex size-7 cursor-ns-resize touch-none select-none items-end justify-end rounded-br-md bg-card p-1 text-muted-foreground hover:text-foreground focus-visible:outline-2"
+      onPointerDown={e => {
+        if (!e.isPrimary || e.button !== 0) return;
+        e.preventDefault();
+        e.currentTarget.setPointerCapture(e.pointerId);
+        drag.current = { id: e.pointerId, y: e.clientY, height: editor(e.currentTarget).offsetHeight, moved: false };
+      }}
+      onPointerMove={e => {
+        const start = drag.current;
+        if (!start || start.id !== e.pointerId) return;
+        const delta = e.clientY - start.y;
+        if (!start.moved && Math.abs(delta) < 4) return;
+        start.moved = true;
+        lastTap.current = null;
+        editor(e.currentTarget).style.height = Math.max(0, start.height + delta) + 'px';
+      }}
+      onPointerUp={e => {
+        const start = drag.current;
+        if (!start || start.id !== e.pointerId) return;
+        drag.current = null;
+        if (start.moved || e.pointerType === 'mouse') return;
+        if (lastTap.current !== null && e.timeStamp - lastTap.current < 400) {
+          editor(e.currentTarget).style.removeProperty('height');
+          lastTap.current = null;
+        } else lastTap.current = e.timeStamp;
+      }}
+      onLostPointerCapture={() => { drag.current = null; }}
+      onDoubleClick={e => editor(e.currentTarget).style.removeProperty('height')}
+      onClick={e => {
+        if (e.detail === 0) editor(e.currentTarget).style.removeProperty('height');
+      }}
+    >
+      <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+        <path d="M2 12L12 2M7 12L12 7" stroke="currentColor" strokeWidth="1.5" />
+      </svg>
+    </button>
+  );
+}
+
 export const Route = createFileRoute('/')({
   head: () => ({ meta: [
     { title: 'Резюме под вакансию — проверка перед откликом' },
@@ -194,8 +246,8 @@ function Index() {
       </div></div>
       <form id="resume-form" hidden={formCollapsed} onSubmit={e => { e.preventDefault(); void submit(); }} noValidate>
         <div role="status" className={privacyFeedback ? "report-action-feedback mb-3" : undefined}>{privacyFeedback}</div>
-        <div className="editor-grid"><div className="editor"><label htmlFor="resume"><FileText size={18}/><span>Текст резюме</span><span className="editor-tag">ВАШ ОПЫТ</span></label><textarea ref={resumeRef} id="resume" placeholder={'Вставьте резюме без имени и контактов.\n\nДобавьте образование, учебные проекты, практику, стажировки, подработку и навыки.'} value={resume} disabled={busy} onPaste={rememberTexts} aria-invalid={Boolean(errors.resume)} aria-describedby={errors.resume ? 'resume-error' : undefined} onChange={e => changeText('resume', e.target.value)}/><div className="editor-footer"><span>Учебные проекты тоже считаются опытом</span><span>{resume.length.toLocaleString('ru-RU')} / 20 000</span></div>{errors.resume && <p className="field-error" id="resume-error">{errors.resume}</p>}</div>
-        <div className="editor"><label htmlFor="vacancy"><BriefcaseBusiness size={18}/><span>Текст вакансии</span><span className="editor-tag">ТРЕБОВАНИЯ</span></label><textarea id="vacancy" placeholder={'Вставьте описание интересующей вакансии.\n\nОсобенно важны требования к кандидату, задачи и ожидаемые навыки.'} value={vacancy} disabled={busy} onPaste={rememberTexts} aria-invalid={Boolean(errors.vacancy)} aria-describedby={errors.vacancy ? 'vacancy-error' : undefined} onChange={e => changeText('vacancy', e.target.value)}/><div className="editor-footer"><span>Полный текст или только требования</span><span>{vacancy.length.toLocaleString('ru-RU')} / 20 000</span></div>{errors.vacancy && <p className="field-error" id="vacancy-error">{errors.vacancy}</p>}</div></div>
+        <div className="editor-grid"><div className="editor"><label htmlFor="resume"><FileText size={18}/><span>Текст резюме</span><span className="editor-tag">ВАШ ОПЫТ</span></label><div className="relative"><textarea style={{ resize: 'none', display: 'block', paddingBottom: 28 }} ref={resumeRef} id="resume" placeholder={'Вставьте резюме без имени и контактов.\n\nДобавьте образование, учебные проекты, практику, стажировки, подработку и навыки.'} value={resume} disabled={busy} onPaste={rememberTexts} aria-invalid={Boolean(errors.resume)} aria-describedby={errors.resume ? 'resume-error' : undefined} onChange={e => changeText('resume', e.target.value)}/><ResizeGrip field="resume"/></div><div className="editor-footer"><span>Учебные проекты тоже считаются опытом</span><span>{resume.length.toLocaleString('ru-RU')} / 20 000</span></div>{errors.resume && <p className="field-error" id="resume-error">{errors.resume}</p>}</div>
+        <div className="editor"><label htmlFor="vacancy"><BriefcaseBusiness size={18}/><span>Текст вакансии</span><span className="editor-tag">ТРЕБОВАНИЯ</span></label><div className="relative"><textarea style={{ resize: 'none', display: 'block', paddingBottom: 28 }} id="vacancy" placeholder={'Вставьте описание интересующей вакансии.\n\nОсобенно важны требования к кандидату, задачи и ожидаемые навыки.'} value={vacancy} disabled={busy} onPaste={rememberTexts} aria-invalid={Boolean(errors.vacancy)} aria-describedby={errors.vacancy ? 'vacancy-error' : undefined} onChange={e => changeText('vacancy', e.target.value)}/><ResizeGrip field="vacancy"/></div><div className="editor-footer"><span>Полный текст или только требования</span><span>{vacancy.length.toLocaleString('ru-RU')} / 20 000</span></div>{errors.vacancy && <p className="field-error" id="vacancy-error">{errors.vacancy}</p>}</div></div>
         <div className="privacy-note"><ShieldCheck size={20}/><div><strong>Пусть личное останется личным</strong><p>Проверьте, что в обоих текстах удалены имена, контакты и другие личные данные. Полные тексты не сохраняются в истории.</p><label className="privacy-confirm"><input type="checkbox" checked={privacy} disabled={busy} onChange={e => setPrivacy(e.target.checked)}/> Я удалил(а) личные данные из обоих текстов</label>{errors.privacy && <p className="field-error">{errors.privacy}</p>}</div></div>
         <div className="submit-row"><Button type="submit" size="lg" disabled={busy} className="check-button">{busy ? <><LoaderCircle className="spinner"/> Анализируем резюме…</> : <>Проверить резюме <ArrowRight size={18}/></>}</Button><span role="status" className="example-label">{example ? `Учебный пример · ${example.title}` : ''}</span></div>
         {failure && <div role="alert" className="service-error"><strong>Не удалось выполнить проверку</strong><p>{failure}</p><Button type="button" variant="outline" onClick={() => void submit()} disabled={busy}>Повторить попытку</Button></div>}
