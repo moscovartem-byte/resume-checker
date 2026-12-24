@@ -39,7 +39,7 @@ function MetricsPage() {
   const unfinished = m ? m.attempts - m.saved - m.failed : 0;
 
   return <><AppHeader /><main className="page-shell secondary-page">
-    <h1>Метрики<span className="headline-dot">.</span></h1>
+    <h1>Метрики</h1>
     <div className="metrics-heading">
       <p className="page-description">Статистика ваших проверок за всё время. Учебные и обычные попытки считаются отдельно.</p>
       <div className="segmented" role="group" aria-label="Тип проверок">
