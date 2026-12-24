@@ -17,7 +17,7 @@ function HistoryPage() {
   const [open, setOpen] = useState<string | null>(null);
   useEffect(() => { listReports().then(setReports).catch(e => setError(e instanceof Error ? e.message : 'Ошибка загрузки.')); }, []);
   const selected = reports?.find(r => r.id === open);
-  return <><AppHeader/><main className="page-shell secondary-page"><span className="eyebrow">ВАШ СЛЕДУЮЩИЙ ШАГ</span><h1>Мои проверки<span className="headline-dot">.</span></h1><p className="page-description">Отчёты, к которым можно вернуться перед откликом.</p>
+  return <><AppHeader/><main className="page-shell secondary-page"><span className="eyebrow">ВАШ СЛЕДУЮЩИЙ ШАГ</span><h1>Мои проверки</h1><p className="page-description">Отчёты, к которым можно вернуться перед откликом.</p>
     {error ? <div role="alert" className="service-error"><strong>История недоступна</strong><p>{error}</p></div>
     : reports === null ? <p>Загружаем отчёты…</p>
     : reports.length === 0 ? <div className="empty-state"><span className="empty-icon"><History size={32}/></span><h2>Пока нет проверок</h2><p>Сохранённые отчёты появятся здесь после первой проверки.</p><Button asChild size="lg"><Link to="/">К проверке резюме <ArrowRight/></Link></Button></div>
